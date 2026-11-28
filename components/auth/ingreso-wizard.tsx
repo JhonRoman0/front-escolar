@@ -183,10 +183,14 @@ export function IngresoWizard() {
   async function confirmarSeleccion() {
     if (!seleccion || idRolSeleccionado === null || seleccionando) return
     setSeleccionando(true)
+    let sesionIniciada = false
     try {
       const resp = await seleccionarRol(seleccion.desafio, idRolSeleccionado)
-      setSeleccion(null)
-      setIdRolSeleccionado(null)
+      sesionIniciada =
+        !resp.requiereDosFactor &&
+        !resp.requiereSeleccionRol &&
+        !!resp.usuario &&
+        !!resp.permisos
       atenderRespuesta(resp)
     } catch (error) {
       if (codigoDeError(error) === SELECCION_ROL_DESAFIO_INVALIDO) {
@@ -195,7 +199,7 @@ export function IngresoWizard() {
       }
       toast.error(mensajeError(error, MENSAJES.seleccion))
     } finally {
-      setSeleccionando(false)
+      if (!sesionIniciada) setSeleccionando(false)
     }
   }
 
