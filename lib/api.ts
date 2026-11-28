@@ -14,6 +14,7 @@ import { RUTA_LOGIN } from "@/lib/navegacion"
 const RUTAS_PUBLICAS_BLOQUEO = new Set([
   "/auth/login",
   "/auth/logout",
+  "/auth/seleccion-rol",
   "/auth/forgot-password",
   "/auth/verify-reset-code",
   "/auth/reset-password",
@@ -33,6 +34,21 @@ const RUTAS_AUTORIZADAS_CAMBIO_CONTRASENA = new Set([
 const ES_ADMIN_KEY = "escolar_es_admin"
 const PERMISOS_KEY = "escolar_permisos"
 const PERMISOS_HASH_KEY = "escolar_permisos_hash"
+
+let contextoDeSesion = 0
+
+export function idContextoSesion(): number {
+  return contextoDeSesion
+}
+
+export function nuevoContextoSesion(): number {
+  contextoDeSesion += 1
+  return contextoDeSesion
+}
+
+export function esContextoActual(contexto: number): boolean {
+  return contexto === contextoDeSesion
+}
 
 // Página estándar de Spring Data (Page<T>) que devuelven los endpoints paginados.
 export interface Paginated<T> {
@@ -164,6 +180,7 @@ export async function apiFetch<T>(
   endpoint: string,
   options: FetchOptions = {}
 ): Promise<T> {
+  const contexto = idContextoSesion()
   const API_URL = process.env.NEXT_PUBLIC_API_URL
 
   if (!API_URL) {
@@ -201,7 +218,7 @@ export async function apiFetch<T>(
   })
 
   if (response.status === 401) {
-    if (!options.skipLogout) {
+    if (esContextoActual(contexto) && !options.skipLogout) {
       void notificarLogout(API_URL)
       cerrarSesionLocal()
       if (typeof window !== "undefined") {
@@ -230,7 +247,7 @@ export async function apiFetch<T>(
       if (text) message = text
     }
     const codigo = typeof body?.codigo === "string" ? body.codigo : undefined
-    if (codigo && esCodigoBloqueoSesion(codigo)) {
+    if (codigo && esCodigoBloqueoSesion(codigo) && esContextoActual(contexto)) {
       marcarSesionBloqueada({
         codigo,
         mensaje: message,

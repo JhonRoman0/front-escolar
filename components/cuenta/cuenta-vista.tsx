@@ -18,7 +18,7 @@ import { CambiarContrasenaDialog } from "@/components/cuenta/cambiar-contrasena-
 import { DispositivosCard } from "@/components/cuenta/dispositivos-card"
 
 export default function CuentaVista() {
-  const { usuario } = useAuth()
+  const { usuario, rolActivo } = useAuth()
   const [cambiarContrasenaAbierto, setCambiarContrasenaAbierto] = useState(false)
 
   if (!usuario) return null
@@ -49,16 +49,11 @@ export default function CuentaVista() {
             </Avatar>
             <div className="min-w-0">
               <p className="truncate text-base font-semibold">{nombreCompleto}</p>
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
-                {usuario.roles.length > 0 ? (
-                  usuario.roles.map((rol) => (
-                    <Badge key={rol.idRol} variant="secondary">
-                      {rol.nombre}
-                    </Badge>
-                  ))
-                ) : (
-                  <Badge variant="secondary">{usuario.nombreRol ?? "Usuario"}</Badge>
-                )}
+              <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                <span className="text-xs font-medium text-muted-foreground">
+                  Rol activo
+                </span>
+                <Badge variant="rol">{rolActivo?.nombreRol ?? "Usuario"}</Badge>
               </div>
             </div>
           </div>
@@ -70,6 +65,21 @@ export default function CuentaVista() {
             {usuario.documentoIdentidad && (
               <CampoSoloLectura etiqueta="DNI" valor={usuario.documentoIdentidad} />
             )}
+          </div>
+
+          <div className="space-y-2">
+            <p className="text-xs font-medium text-muted-foreground">Roles asignados</p>
+            <div className="flex flex-wrap gap-1.5">
+              {usuario.roles.length > 0 ? (
+                usuario.roles.map((rol) => (
+                  <Badge key={rol.idRol} variant="secondary">
+                    {rol.nombre}
+                  </Badge>
+                ))
+              ) : (
+                <Badge variant="secondary">Sin roles asignados</Badge>
+              )}
+            </div>
           </div>
         </CardContent>
       </Card>

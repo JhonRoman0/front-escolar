@@ -25,7 +25,7 @@ function RadioGroupItem({
     <RadioPrimitive.Root
       data-slot="radio-group-item"
       className={cn(
-        "group/radio flex w-full cursor-pointer items-start gap-3 rounded-[8px] border border-input bg-transparent p-3 text-left transition-colors outline-none hover:bg-accent/50 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 group-has-disabled/field:opacity-50 data-[checked]:border-brand-info data-[checked]:bg-accent/60",
+        "group/radio flex w-full cursor-pointer items-start gap-3 rounded-md border border-input bg-transparent p-3 text-left transition-colors outline-none hover:bg-accent/50 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 group-has-disabled/field:opacity-50 data-[checked]:border-brand-info data-[checked]:bg-accent/60",
         className
       )}
       {...props}

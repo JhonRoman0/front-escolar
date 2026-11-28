@@ -3,7 +3,7 @@
 import { useState } from "react"
 import Link from "next/link"
 import { toast } from "sonner"
-import { Bell, CircleUserRound, EllipsisVertical, LogOut } from "lucide-react"
+import { ArrowLeftRight, Bell, CircleUserRound, EllipsisVertical, LogOut } from "lucide-react"
 
 import {
   SidebarMenu,
@@ -21,6 +21,8 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { useAuth } from "@/components/auth-provider"
+import { CambiarRolDialog } from "@/components/cuenta/cambiar-rol-dialog"
+import { useRolesSesion } from "@/hooks/use-roles-sesion"
 
 interface NavUserProps {
   user: {
@@ -31,8 +33,10 @@ interface NavUserProps {
 }
 
 export default function NavUser({ user }: NavUserProps) {
-  const { logout } = useAuth()
+  const { logout, rolActivo } = useAuth()
+  const { hayOtroRolActivo } = useRolesSesion(rolActivo?.idRol ?? null)
   const [cerrandoSesion, setCerrandoSesion] = useState(false)
+  const [dialogoCambiarRolAbierto, setDialogoCambiarRolAbierto] = useState(false)
 
   const partes = user.name.split(" ")
   const fallback =
@@ -105,6 +109,14 @@ export default function NavUser({ user }: NavUserProps) {
                 <Bell />
                 Notificaciones
               </DropdownMenuItem>
+              {hayOtroRolActivo && (
+                <DropdownMenuItem
+                  onClick={() => setDialogoCambiarRolAbierto(true)}
+                >
+                  <ArrowLeftRight />
+                  Cambiar de rol
+                </DropdownMenuItem>
+              )}
             </DropdownMenuGroup>
 
             <DropdownMenuSeparator />
@@ -120,6 +132,10 @@ export default function NavUser({ user }: NavUserProps) {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        <CambiarRolDialog
+          open={dialogoCambiarRolAbierto}
+          onOpenChange={setDialogoCambiarRolAbierto}
+        />
       </SidebarMenuItem>
     </SidebarMenu>
   )

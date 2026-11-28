@@ -4,6 +4,7 @@ import { useEffect } from "react"
 import { useQueryClient, type Query } from "@tanstack/react-query"
 
 import { escucharCambios } from "@/lib/eventos"
+import { esContextoActual, idContextoSesion } from "@/lib/api"
 import { CLAVE_DISPOSITIVOS } from "@/lib/api/auth"
 
 /** Esperar un poco junta varios avisos seguidos (p. ej. la portería) en una sola recarga. */
@@ -30,10 +31,12 @@ export function EscuchaCambios() {
   const queryClient = useQueryClient()
 
   useEffect(() => {
+    const contexto = idContextoSesion()
     let pendientes = new Set<string>()
     let temporizador: number | undefined
 
     function aplicar() {
+      if (!esContextoActual(contexto)) return
       const modulos = pendientes
       pendientes = new Set()
       const soloAsistencia = [...modulos].every((m) => m === "asistencias")
@@ -52,15 +55,20 @@ export function EscuchaCambios() {
 
     const detener = escucharCambios({
       onCambios: (modulos) => {
+        if (!esContextoActual(contexto)) return
         modulos.forEach((m) => pendientes.add(m))
         window.clearTimeout(temporizador)
         temporizador = window.setTimeout(aplicar, AGRUPAR_MS)
       },
       // Mientras estuvo desconectado pudo cambiar algo: se recarga lo que está en pantalla.
-      onReconectado: () => void queryClient.invalidateQueries(),
+      onReconectado: () => {
+        if (!esContextoActual(contexto)) return
+        void queryClient.invalidateQueries()
+      },
       // Aviso solo para este usuario: recarga sus dispositivos y revisa su cuenta
       // (si este dispositivo fue quitado, /auth/me responde 401 y se vuelve al login).
       onCuenta: () => {
+        if (!esContextoActual(contexto)) return
         void queryClient.invalidateQueries({ queryKey: CLAVE_DISPOSITIVOS })
         window.dispatchEvent(new Event(EVENTO_REVISAR_CUENTA))
       },

@@ -34,6 +34,7 @@ export const CODIGOS_VIGENCIA = {
   VENCIDA: "VIGENCIA_VENCIDA",
   TOKEN_OBSOLETO: "VIGENCIA_TOKEN_OBSOLETO",
   NO_DISPONIBLE: "VIGENCIA_NO_DISPONIBLE",
+  ROL_NO_DISPONIBLE: "VIGENCIA_ROL_NO_DISPONIBLE",
   CAMBIO_CONTRASENA: "CAMBIO_CONTRASENA_REQUERIDO",
 } as const
 
@@ -119,7 +120,10 @@ export function esCodigoBloqueoVigencia(codigo: unknown): boolean {
 }
 
 export function esCodigoSesionObsoleta(codigo: unknown): boolean {
-  return codigo === CODIGOS_VIGENCIA.TOKEN_OBSOLETO
+  return (
+    codigo === CODIGOS_VIGENCIA.TOKEN_OBSOLETO ||
+    codigo === CODIGOS_VIGENCIA.ROL_NO_DISPONIBLE
+  )
 }
 
 export function esCodigoBloqueoSesion(codigo: unknown): boolean {

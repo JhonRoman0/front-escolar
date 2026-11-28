@@ -1,4 +1,9 @@
-import { ApiError, apiFetch } from "@/lib/api"
+import {
+  ApiError,
+  apiFetch,
+  esContextoActual,
+  idContextoSesion,
+} from "@/lib/api"
 import {
   EVENTO_SESION_BLOQUEADA,
   sesionBloqueada,
@@ -78,18 +83,21 @@ export function escucharCambios(oyente: OyenteCambios): () => void {
 
   function reintentar() {
     if (detenido) return
+    const contexto = idContextoSesion()
     const ahora = espera + Math.random() * 1000 // que no reconecten todos a la vez
     espera = Math.min(espera * 2, ESPERA_MAXIMA_MS)
     temporizador = window.setTimeout(async () => {
-      if (detenido) return
+      if (detenido || !esContextoActual(contexto)) return
       try {
         const sesion = await apiFetch<{ estadoVigencia?: string | null }>("/auth/me")
+        if (!esContextoActual(contexto)) return
         if (sesionBloqueada() || esEstadoVigenciaBloqueante(sesion?.estadoVigencia)) {
           detenido = true
           return
         }
         abrir()
       } catch (error) {
+        if (!esContextoActual(contexto)) return
         if (error instanceof ApiError && error.status === 401) {
           detenido = true // sesión vencida: apiFetch ya llevó al inicio de sesión
           return

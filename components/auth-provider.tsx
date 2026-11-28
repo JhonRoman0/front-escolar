@@ -1,6 +1,7 @@
 "use client"
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react"
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react"
+import { flushSync } from "react-dom"
 import { useRouter, usePathname } from "next/navigation"
 import { Loader2 } from "lucide-react"
 import { useQueryClient } from "@tanstack/react-query"
@@ -11,9 +12,12 @@ import {
   ApiError,
   canonizarPermisos,
   cerrarSesionLocal,
+  esContextoActual,
   getEsAdmin,
   getPermisos,
   getPermisosHash,
+  idContextoSesion,
+  nuevoContextoSesion,
   setEsAdmin,
   setPermisos,
   setPermisosHash,
@@ -22,6 +26,7 @@ import { PermisosActualizadosModal } from "@/components/seguridad/permisos-actua
 import { CambiarContrasenaDialog } from "@/components/cuenta/cambiar-contrasena-dialog"
 import { VigenciaVencidaModal } from "@/components/seguridad/vigencia-vencida-modal"
 import { EVENTO_REVISAR_CUENTA, EVENTO_REVISAR_PERMISOS } from "@/components/escucha-cambios"
+import { mensajeError } from "@/lib/codigo-verificacion"
 import { PANEL_CONTROL, RUTA_LOGIN } from "@/lib/navegacion"
 import {
   EVENTO_SESION_BLOQUEADA,
@@ -57,12 +62,16 @@ function esRutaPublica(pathname: string) {
 interface AuthContextValue {
   usuario: UsuarioResponse | null
   permisos: PermisosRolResponse | null
+  rolActivo: Pick<PermisosRolResponse, "idRol" | "nombreRol"> | null
   esAdmin: boolean
   cargando: boolean
   permisosCambiados: boolean
   /** Si devuelve requiereDosFactor, aún no hay sesión: falta verificarDosFactor. */
   login: (data: LoginRequest) => Promise<LoginResponse>
   verificarDosFactor: (desafio: string, codigo: string, recordar: boolean) => Promise<LoginResponse>
+  seleccionarRol: (desafio: string, idRol: number) => Promise<LoginResponse>
+  cambiarRol: (idRol: number) => Promise<LoginResponse>
+  cambiandoRol: boolean
   logout: () => void
 }
 
@@ -74,8 +83,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [esAdmin, setEsAdminState] = useState(false)
   const [cargando, setCargando] = useState(true)
   const [permisosCambiados, setPermisosCambiados] = useState(false)
+  const [cambiandoRol, setCambiandoRol] = useState(false)
+  const cambiandoRolRef = useRef(false)
+  const [esperandoPanel, setEsperandoPanel] = useState(false)
   const [detalleBloqueo, setDetalleBloqueo] =
     useState<DetalleSesionBloqueada | null>(() => sesionBloqueada())
+  const nombreRolActivo = permisos?.nombreRol?.trim()
+  const rolActivo =
+    permisos?.idRol != null && nombreRolActivo
+      ? { idRol: permisos.idRol, nombreRol: nombreRolActivo }
+      : null
   const router = useRouter()
   const pathname = usePathname()
   const queryClient = useQueryClient()
@@ -95,24 +112,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     esEstadoVigenciaBloqueante(estadoDelUsuario)
 
   useEffect(() => {
+    if (!esperandoPanel || pathname !== PANEL_CONTROL.url) return
     let cancelado = false
-
-    // Sesión obsoleta (cambiaron sus permisos, roles o vigencia): hay que borrar
-    // la cookie en el backend. Si solo se limpia lo local, /login vuelve a leer la
-    // misma cookie, la encuentra obsoleta y recarga sin fin.
-    async function salirPorSesionObsoleta(mensaje: string) {
-      toast.error(mensaje)
-      limpiarSesionBloqueada()
-      await authApi.logout().catch(() => {})
-      cerrarSesionLocal()
-      if (window.location.pathname === RUTA_LOGIN) {
-        // Ya está en el login: no se recarga, solo queda sin sesión.
-        setDetalleBloqueo(null)
-        setUsuario(null)
-        return
-      }
-      window.location.replace(RUTA_LOGIN)
+    Promise.resolve().then(() => {
+      if (cancelado) return
+      cambiandoRolRef.current = false
+      setEsperandoPanel(false)
+      setCambiandoRol(false)
+    })
+    return () => {
+      cancelado = true
     }
+  }, [esperandoPanel, pathname])
+
+  async function salirPorSesionObsoleta(mensaje: string) {
+    const contexto = idContextoSesion()
+    toast.error(mensaje)
+    limpiarSesionBloqueada()
+    await authApi.logout().catch(() => {})
+    if (!esContextoActual(contexto)) return
+    cerrarSesionLocal()
+    if (window.location.pathname === RUTA_LOGIN) {
+      setDetalleBloqueo(null)
+      setUsuario(null)
+      return
+    }
+    window.location.replace(RUTA_LOGIN)
+  }
+
+  useEffect(() => {
+    let cancelado = false
 
     function alBloquear(event: Event) {
       const detalle = (event as CustomEvent<DetalleSesionBloqueada>).detail
@@ -135,12 +164,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.addEventListener(EVENTO_SESION_BLOQUEADA, alBloquear)
 
     async function verificarSesion() {
+      const contexto = idContextoSesion()
       setEsAdminState(getEsAdmin())
       setPermisosState(getPermisos<PermisosRolResponse>())
 
       try {
         const usuario = await authApi.meSesion()
-        if (!cancelado) {
+        if (!cancelado && esContextoActual(contexto)) {
           setUsuario(usuario)
           if (esEstadoVigenciaBloqueante(usuario.estadoVigencia)) {
             marcarSesionBloqueada({
@@ -149,20 +179,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               estado: usuario.estadoVigencia,
             })
           }
-          // Refrescar nombreRol en permisos desde /auth/me
           const permisosActuales = getPermisos<PermisosRolResponse>()
-          if (permisosActuales && usuario.nombreRol) {
-            permisosActuales.nombreRol = usuario.nombreRol
-            setPermisos(permisosActuales)
-            setPermisosState(permisosActuales)
-          }
           // Backfill del hash base para sesiones previas a esta verificación.
           if (permisosActuales && !getPermisosHash()) {
             setPermisosHash(canonizarPermisos(permisosActuales))
           }
         }
       } catch (error) {
-        if (cancelado) return
+        if (cancelado || !esContextoActual(contexto)) return
         if (error instanceof ApiError && error.status === 403 && esCodigoBloqueoSesion(error.body?.codigo)) {
           const codigo = String(error.body?.codigo)
           if (esCodigoSesionObsoleta(codigo)) {
@@ -212,15 +236,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // actuales (recalculados en vivo en el backend) y los compara con el snapshot
   // guardado al iniciar sesión. Si difieren, fuerza el cierre de sesión.
   useEffect(() => {
-    if (cargando || vigenciaInvalida || !usuario || permisosCambiados) return
+    if (cargando || vigenciaInvalida || !usuario || permisosCambiados || cambiandoRol) return
     let cancelado = false
+    const contexto = idContextoSesion()
 
     async function verificarPermisos() {
       try {
         const actuales = await authApi.mePermisos()
-        if (cancelado) return
+        if (cancelado || !esContextoActual(contexto)) return
         const base = getPermisosHash()
-        if (base && canonizarPermisos(actuales) !== base) {
+        const guardados = getPermisos<PermisosRolResponse>()
+        const mismoRolActivo =
+          !guardados ||
+          (guardados.idRol === actuales.idRol &&
+            guardados.nombreRol === actuales.nombreRol)
+        if (
+          (base && canonizarPermisos(actuales) !== base) ||
+          !mismoRolActivo
+        ) {
           setPermisosCambiados(true)
         }
       } catch {
@@ -246,16 +279,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("focus", verificarPermisos)
       window.removeEventListener(EVENTO_REVISAR_PERMISOS, verificarPermisos)
     }
-  }, [usuario, cargando, permisosCambiados, vigenciaInvalida])
+  }, [usuario, cargando, permisosCambiados, vigenciaInvalida, cambiandoRol])
 
   // Datos de la cuenta en vivo: ante un aviso se vuelven a pedir. Sin skipLogout:
   // si la sesión ya no vale (p. ej. se quitó este dispositivo), apiFetch lleva al login.
   const haySesion = !!usuario
   useEffect(() => {
-    if (!haySesion) return
+    if (!haySesion || cambiandoRol) return
+    const contexto = idContextoSesion()
     async function revisarCuenta() {
       try {
         const actual = await authApi.me()
+        if (!esContextoActual(contexto)) return
         // Solo se reemplaza si cambió algo (evita volver a pintar sin motivo).
         setUsuario((previo) =>
           previo && JSON.stringify(previo) === JSON.stringify(actual) ? previo : actual
@@ -266,22 +301,118 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     window.addEventListener(EVENTO_REVISAR_CUENTA, revisarCuenta)
     return () => window.removeEventListener(EVENTO_REVISAR_CUENTA, revisarCuenta)
-  }, [haySesion])
+  }, [haySesion, cambiandoRol])
+
+  function abrirSesionSiCorresponde(resp: LoginResponse): LoginResponse {
+    if (!resp.requiereDosFactor && !resp.requiereSeleccionRol) {
+      abrirSesion(resp)
+    }
+    return resp
+  }
 
   async function login(data: LoginRequest): Promise<LoginResponse> {
-    const resp = await authApi.login(data)
-    if (resp.requiereDosFactor) return resp
-    abrirSesion(resp)
-    return resp
+    return abrirSesionSiCorresponde(await authApi.login(data))
   }
 
   async function verificarDosFactor(desafio: string, codigo: string, recordar: boolean) {
-    const resp = await authApi.verificarDosFactor(desafio, codigo, recordar)
+    return abrirSesionSiCorresponde(
+      await authApi.verificarDosFactor(desafio, codigo, recordar)
+    )
+  }
+
+  async function seleccionarRol(desafio: string, idRol: number): Promise<LoginResponse> {
+    const resp = await authApi.seleccionarRol(desafio, idRol)
     abrirSesion(resp)
     return resp
   }
 
-  function abrirSesion(resp: LoginResponse) {
+  async function cambiarRol(idRol: number): Promise<LoginResponse> {
+    if (cambiandoRolRef.current) {
+      throw new Error("Ya hay un cambio de rol en curso.")
+    }
+    cambiandoRolRef.current = true
+
+    const contexto = nuevoContextoSesion()
+    const anterior: LoginResponse = { token: null, usuario, permisos, esAdmin }
+    let aplicado = false
+
+    try {
+      flushSync(() => setCambiandoRol(true))
+      await queryClient.cancelQueries()
+      const resp = await authApi.cambiarRol(idRol)
+      if (!esContextoActual(contexto)) {
+        throw new Error("La sesión cambió mientras se procesaba el rol.")
+      }
+      if (!resp.usuario || !resp.permisos) {
+        throw new Error("No se pudo cambiar de rol. Vuelve a intentarlo.")
+      }
+      queryClient.clear()
+      abrirSesion(resp)
+      setEsperandoPanel(true)
+      aplicado = true
+      return resp
+    } catch (error) {
+      await queryClient.cancelQueries()
+      if (!esContextoActual(contexto)) throw error
+
+      const bloqueo = sesionBloqueada()
+      if (bloqueo && esCodigoSesionObsoleta(bloqueo.codigo)) throw error
+
+      if (
+        anterior.usuario &&
+        anterior.permisos &&
+        (await contextoAnteriorSigueValido(contexto, anterior.permisos))
+      ) {
+        queryClient.invalidateQueries()
+        abrirSesion(anterior, false)
+        toast.error(mensajeError(error, "No se pudo cambiar de rol"))
+        throw error
+      }
+
+      const bloqueoTrasValidacion = sesionBloqueada()
+      if (
+        !bloqueoTrasValidacion ||
+        !esCodigoSesionObsoleta(bloqueoTrasValidacion.codigo)
+      ) {
+        marcarSesionBloqueada({
+          codigo: CODIGOS_VIGENCIA.TOKEN_OBSOLETO,
+          mensaje: "Tu sesión quedó desactualizada. Vuelve a iniciar sesión.",
+        })
+      }
+      throw error
+    } finally {
+      if (!aplicado) {
+        cambiandoRolRef.current = false
+        setCambiandoRol(false)
+      }
+    }
+  }
+
+  async function contextoAnteriorSigueValido(
+    contexto: number,
+    permisosAnteriores: PermisosRolResponse
+  ): Promise<boolean> {
+    if (!esContextoActual(contexto)) return false
+    try {
+      const [actual, permisos] = await Promise.all([
+        authApi.meSesion(),
+        authApi.mePermisos(),
+      ])
+      return (
+        esContextoActual(contexto) &&
+        !!actual &&
+        !sesionBloqueada() &&
+        permisos.idRol === permisosAnteriores.idRol &&
+        permisos.nombreRol === permisosAnteriores.nombreRol &&
+        permisos.vinculo === permisosAnteriores.vinculo &&
+        canonizarPermisos(permisos) === canonizarPermisos(permisosAnteriores)
+      )
+    } catch {
+      return false
+    }
+  }
+
+  function abrirSesion(resp: LoginResponse, redirigir = true) {
     if (!resp.usuario || !resp.permisos) return
     limpiarSesionBloqueada()
     setDetalleBloqueo(null)
@@ -292,10 +423,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setPermisosState(resp.permisos)
     setUsuario(resp.usuario)
     setPermisosCambiados(false)
-    router.replace(PANEL_CONTROL.url)
+    if (redirigir) router.replace(PANEL_CONTROL.url)
   }
 
   function logout() {
+    nuevoContextoSesion()
+    cambiandoRolRef.current = false
+    setCambiandoRol(false)
+    setEsperandoPanel(false)
     limpiarSesionBloqueada()
     setDetalleBloqueo(null)
     void authApi.logout().catch(() => {})
@@ -326,7 +461,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       estado: estadoDeclarado,
     }
     return (
-      <AuthContext.Provider value={{ usuario, permisos, esAdmin, cargando, permisosCambiados, login, verificarDosFactor, logout }}>
+      <AuthContext.Provider value={{ usuario, permisos, rolActivo, esAdmin, cargando, permisosCambiados, login, verificarDosFactor, seleccionarRol, cambiarRol, cambiandoRol, logout }}>
         <VigenciaVencidaModal
           detalle={detalleModal}
           usuario={usuario}
@@ -341,18 +476,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const cambioPendiente = !!usuario?.debeCambiarContrasena && !esRutaPublica(pathname)
 
   function onContrasenaCambiada() {
+    const contexto = idContextoSesion()
     limpiarSesionBloqueada()
     setDetalleBloqueo(null)
     setUsuario((u) => (u ? { ...u, debeCambiarContrasena: false } : u))
     void authApi
       .meSesion()
-      .then(setUsuario)
+      .then((actual) => {
+        if (!esContextoActual(contexto)) return
+        setUsuario(actual)
+        void queryClient.invalidateQueries()
+      })
       .catch(() => {})
-    void queryClient.invalidateQueries()
   }
 
   return (
-    <AuthContext.Provider value={{ usuario, permisos, esAdmin, cargando, permisosCambiados, login, verificarDosFactor, logout }}>
+    <AuthContext.Provider value={{ usuario, permisos, rolActivo, esAdmin, cargando, permisosCambiados, login, verificarDosFactor, seleccionarRol, cambiarRol, cambiandoRol, logout }}>
       {children}
       {cambioPendiente && (
         <CambiarContrasenaDialog

@@ -13,6 +13,21 @@ export interface RolResponse {
   accesoId: number | null
 }
 
+export const ESTADOS_ROL_ASIGNADO = {
+  ACTIVO: "ACTIVO",
+  INACTIVO: "INACTIVO",
+  SUSPENDIDO: "SUSPENDIDO",
+} as const
+
+export type EstadoRolAsignado =
+  (typeof ESTADOS_ROL_ASIGNADO)[keyof typeof ESTADOS_ROL_ASIGNADO]
+
+export interface RolAsignadoSesion {
+  idRol: number
+  nombre: string
+  estado: EstadoRolAsignado
+}
+
 export interface UsuarioResponse {
   idUsuario: number
   nombre: string
@@ -69,6 +84,9 @@ export interface LoginResponse {
   correoEnmascarado?: string | null
   segundosReenvio?: number | null
   minutosCodigo?: number | null
+  requiereSeleccionRol?: boolean
+  desafioSeleccionRol?: string | null
+  roles?: RolAsignadoSesion[] | null
 }
 
 /** Inicio de sesión a medias: datos del paso del código. */
@@ -126,6 +144,25 @@ export const authApi = {
       method: "POST",
       body: JSON.stringify({ desafio }),
       skipLogout: true,
+    })
+  },
+
+  async seleccionarRol(desafio: string, idRol: number): Promise<LoginResponse> {
+    return apiFetch<LoginResponse>("/auth/seleccion-rol", {
+      method: "POST",
+      body: JSON.stringify({ desafio, idRol }),
+      skipLogout: true,
+    })
+  },
+
+  async rolesSesion(): Promise<RolAsignadoSesion[]> {
+    return apiFetch<RolAsignadoSesion[]>("/auth/roles")
+  },
+
+  async cambiarRol(idRol: number): Promise<LoginResponse> {
+    return apiFetch<LoginResponse>("/auth/cambiar-rol", {
+      method: "POST",
+      body: JSON.stringify({ idRol }),
     })
   },
 

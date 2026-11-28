@@ -8,8 +8,8 @@ import { construirItemsModulos, type ModuloMenuItem } from "@/lib/modulos"
 // - Admin → todos (GET /modulos)
 // - Otros roles → solo los de permisos.modulos del login
 export function useMenuItems(): { items: ModuloMenuItem[]; cargando: boolean } {
-  const { permisos, esAdmin } = useAuth()
-  const { data: modulosAdmin, isLoading } = useModulos(esAdmin)
+  const { permisos, esAdmin, cambiandoRol } = useAuth()
+  const { data: modulosAdmin, isLoading } = useModulos(esAdmin && !cambiandoRol)
 
   let items: ModuloMenuItem[] = []
   if (esAdmin) {
