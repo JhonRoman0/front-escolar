@@ -209,14 +209,16 @@ export function IngresoWizard() {
           </p>
         }
         pie={
-          <button
-            type="button"
-            className="text-mini text-muted-foreground hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
-            disabled={procesando}
-            onClick={volverACredenciales}
-          >
-            Volver al inicio de sesión
-          </button>
+          <div className="text-center text-body">
+            <button
+              type="button"
+              className="font-semibold text-brand-info hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+              disabled={procesando}
+              onClick={volverACredenciales}
+            >
+              Volver al inicio de sesión
+            </button>
+          </div>
         }
       >
         <div className="space-y-5">
@@ -251,17 +253,23 @@ export function IngresoWizard() {
   if (desafio) {
     return (
       <LayoutAcceso
-        titulo="Verifica tu identidad"
-        descripcion={`Ingresa el código de ${desafio.minutosCodigo} minutos enviado a ${desafio.correoEnmascarado}.`}
+        titulo={<h1 className="text-display font-bold text-foreground">Verifica tu identidad</h1>}
+        descripcion={
+          <p className="text-descripcion font-semibold text-gris-descripcion">
+            Enviamos un código de 6 dígitos a: {desafio.correoEnmascarado}. Vence en {desafio.minutosCodigo} minutos.
+          </p>
+        }
         pie={
-          <button
-            type="button"
-            className="text-mini text-muted-foreground hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
-            disabled={procesando}
-            onClick={volverACredenciales}
-          >
-            Usar otra cuenta
-          </button>
+          <div className="text-center text-body">
+            <button
+              type="button"
+              className="font-semibold text-brand-info hover:underline disabled:cursor-not-allowed disabled:opacity-50"
+              disabled={procesando}
+              onClick={volverACredenciales}
+            >
+              Usar otra cuenta
+            </button>
+          </div>
         }
       >
         <PasoCodigo
@@ -273,13 +281,21 @@ export function IngresoWizard() {
           onReenviar={reenviar}
           reenviando={reenviando}
         >
-          <label className="flex items-center gap-2 text-sm text-muted-foreground">
+          <label className="flex cursor-pointer items-start gap-3 rounded-xl border bg-muted/30 p-3 text-pequeno">
             <Checkbox
               checked={recordar}
               onCheckedChange={(checked) => setRecordar(checked === true)}
               disabled={procesando}
+              className="mt-0.5"
             />
-            Confiar en este dispositivo por {DIAS_CONFIANZA} días
+            <span>
+              <span className="font-semibold text-foreground">
+                Recordar este dispositivo por {DIAS_CONFIANZA} días
+              </span>
+              <span className="block text-muted-foreground">
+                No te pediremos el código en este navegador. No lo marques en una computadora compartida.
+              </span>
+            </span>
           </label>
         </PasoCodigo>
       </LayoutAcceso>
@@ -288,15 +304,18 @@ export function IngresoWizard() {
 
   return (
     <LayoutAcceso
-      titulo="Bienvenido de nuevo"
-      descripcion="Ingresa tus credenciales para continuar."
-      pie={
-        <p className="text-mini text-muted-foreground">
-          ¿No tienes una cuenta?{" "}
-          <Link className="text-brand hover:underline" href="/registro">
-            Regístrate aquí
-          </Link>
+      titulo={<h1 className="text-display font-bold text-foreground">¡Bienvenido!</h1>}
+      descripcion={
+        <p className="text-descripcion font-semibold text-gris-descripcion">
+          Ingresa con tu código institucional para empezar
         </p>
+      }
+      pie={
+        <div className="text-center text-body">
+          <Link href="/recuperar-contrasena" className="font-semibold text-brand-info hover:underline">
+            ¿Olvidaste tu contraseña?
+          </Link>
+        </div>
       }
     >
       <LoginForm onRespuesta={atenderRespuesta} />
