@@ -219,7 +219,7 @@ test("un error de red no descarta un desafío válido y permite reintentar", asy
   assert.equal(selecciones, 2)
 })
 
-test("regreso al login y botones deshabilitados evitan solicitudes duplicadas", async () => {
+test("regreso al login, selector cargando y botones deshabilitados evitan solicitudes duplicadas", async () => {
   const verificacion = diferida()
   const wizard = crearWizard({ verificar: () => verificacion.promise })
   wizard.responder(respuestaDosFactor())
@@ -243,7 +243,27 @@ test("regreso al login y botones deshabilitados evitan solicitudes duplicadas", 
   seleccionPendiente.resolve(respuestaDirecta())
   await Promise.all([primeraSeleccion, segundaSeleccion])
   assert.equal(seleccion.llamadas.seleccionar.length, 1)
-  assert.equal(seleccion.estadoActual().credenciales, true)
+
+  const estadoFinal = seleccion.estadoActual()
+  assert.equal(estadoFinal.seleccion, true)
+  assert.equal(estadoFinal.selector.deshabilitado, true)
+  assert.equal(estadoFinal.volverDeshabilitado, true)
+
+  const incompleta = crearWizard({
+    seleccionar: async () => ({
+      token: null,
+      usuario: null,
+      permisos: null,
+      esAdmin: false,
+    }),
+  })
+  incompleta.responder(respuestaSeleccion())
+  const trasIncompleta = await incompleta.confirmar()
+  assert.equal(trasIncompleta.credenciales, true)
+  assert.equal(trasIncompleta.seleccion, false)
+  assert.ok(
+    incompleta.toast.errores.includes("No pudimos continuar con el ingreso. Vuelve a intentarlo.")
+  )
 })
 
 test("el provider no abre sesión hasta que la respuesta final trae usuario y permisos", async () => {
