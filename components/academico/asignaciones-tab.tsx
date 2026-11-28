@@ -46,6 +46,7 @@ import { SelectorHora } from "@/components/shared/selector-hora"
 import { FilasCargando, MensajeSinDatos } from "@/components/shared/table-helpers"
 import { useFiltrosMalla } from "@/hooks/use-filtros-malla"
 import { FiltrosMalla } from "@/components/academico/filtros-malla"
+import { SelectorDocente } from "./selector-docente"
 import {
   useAsignaciones,
   useAulas,
@@ -407,6 +408,10 @@ function AsignacionFormDialog({
   const docentesDelNivel = docentes.filter(
     (d) => (d.accesoId ?? ACCESO.ACTIVO) === ACCESO.ACTIVO && d.niveles.some((n) => n.idNivel === idNivel)
   )
+  const opcionesDocentes = docentesDelNivel.map((d) => ({
+    id: d.idDocente,
+    nombre: [d.nombre, d.apellidoPat, d.apellidoMat].filter(Boolean).join(" "),
+  }))
 
   // Solo los cursos asignables de la malla y que la sección aún no tiene.
   const { data: cursos = [] } = useCursos({ idAnio: idAnio || null, idNivel: idNivel || null })
@@ -598,27 +603,15 @@ function AsignacionFormDialog({
                   <Field>
                     <FieldLabel>Docente</FieldLabel>
                     <FieldContent>
-                      <Select value={field.value ? String(field.value) : null} onValueChange={(v) => field.onChange(Number(v))}>
-                        <SelectTrigger className="w-full">
-                          <SelectValue>
-                            <Opcion
-                              items={docentes}
-                              value={(d) => d.idDocente === field.value}
-                              texto={(d) => `${d.nombre} ${d.apellidoPat}`}
-                              vacio={docentesDelNivel.length ? "Selecciona" : "Sin docentes en este nivel"}
-                            />
-                          </SelectValue>
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectGroup>
-                            {docentesDelNivel.map((d) => (
-                              <SelectItem key={d.idDocente} value={String(d.idDocente)}>
-                                {d.nombre} {d.apellidoPat} {d.apellidoMat}
-                              </SelectItem>
-                            ))}
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
+                      <SelectorDocente
+                        docentes={opcionesDocentes}
+                        valor={field.value || null}
+                        onChange={(id) => field.onChange(id ?? 0)}
+                        etiqueta="Docente"
+                      />
+                      {!opcionesDocentes.length && (
+                        <FieldDescription>Sin docentes en este nivel</FieldDescription>
+                      )}
                       <FieldError errors={[errores.idDocente]} />
                     </FieldContent>
                   </Field>
@@ -863,7 +856,10 @@ function HorasDocenteCard() {
   const { data: docentes = [] } = useDocentes()
   const [idDocente, setIdDocente] = useState<number | null>(null)
   const { data: horas, isLoading, isError, refetch } = useHorasDocente(idDocente)
-  const docenteSeleccionado = docentes.find((d) => d.idDocente === idDocente)
+  const opcionesDocentes = docentes.map((d) => ({
+    id: d.idDocente,
+    nombre: [d.nombre, d.apellidoPat, d.apellidoMat].filter(Boolean).join(" "),
+  }))
 
   return (
     <Card>
@@ -883,27 +879,12 @@ function HorasDocenteCard() {
               </Button>
             )}
             <div className="w-full sm:w-64">
-              <Select
-                value={idDocente ? String(idDocente) : ""}
-                onValueChange={(v) => setIdDocente(Number(v))}
-              >
-                <SelectTrigger className="w-full text-foreground data-placeholder:text-foreground">
-                  <SelectValue className="text-foreground">
-                    {docenteSeleccionado?.nombre
-                      ? `${docenteSeleccionado.nombre} ${docenteSeleccionado.apellidoPat}`
-                      : "Selecciona un docente"}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    {docentes.map((d) => (
-                      <SelectItem key={d.idDocente} value={String(d.idDocente)}>
-                        {d.nombre} {d.apellidoPat} {d.apellidoMat}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
+              <SelectorDocente
+                docentes={opcionesDocentes}
+                valor={idDocente}
+                onChange={setIdDocente}
+                etiqueta="Docente"
+              />
             </div>
           </div>
         </div>

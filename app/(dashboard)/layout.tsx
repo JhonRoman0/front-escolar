@@ -2,6 +2,7 @@
 
 import { useEffect } from "react"
 import { usePathname, useRouter } from "next/navigation"
+import { Loader2 } from "lucide-react"
 
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import AppSidebar from "@/components/sidebar/app-sidebar"
@@ -17,7 +18,7 @@ export default function DashboardLayout({
 }: {
   children: React.ReactNode
 }) {
-  const { usuario } = useAuth()
+  const { usuario, cambiandoRol } = useAuth()
   const { items, cargando } = useMenuItems()
   const pathname = usePathname()
   const router = useRouter()
@@ -35,13 +36,22 @@ export default function DashboardLayout({
   )
 
   useEffect(() => {
-    if (!usuario || cargando) return
+    if (!usuario || cargando || cambiandoRol) return
     if (!permitido && esRutaConocida) {
       router.replace("/sin-acceso")
     }
-  }, [usuario, cargando, permitido, esRutaConocida, router, pathname])
+  }, [usuario, cargando, cambiandoRol, permitido, esRutaConocida, router, pathname])
 
   if (!usuario) return null
+
+  if (cambiandoRol) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    )
+  }
+
   if (!permitido && esRutaConocida && !cargando) return null
 
   return (

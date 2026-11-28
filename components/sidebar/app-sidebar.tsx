@@ -21,7 +21,7 @@ import { useMenuItems } from "@/hooks/use-menu-items"
 import { NOMBRE_SISTEMA, PANEL_CONTROL } from "@/lib/navegacion"
 
 export default function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
-  const { usuario } = useAuth()
+  const { usuario, rolActivo } = useAuth()
   const { items } = useMenuItems()
   const { data: identidad } = useIdentidadInstitucional()
 
@@ -29,7 +29,7 @@ export default function AppSidebar({ ...props }: React.ComponentProps<typeof Sid
 
   const userData = {
     name: `${usuario.nombre} ${usuario.apellidoPat}`.trim(),
-    role: usuario.roles[0]?.nombre ?? "Usuario",
+    role: rolActivo?.nombreRol ?? "Usuario",
   }
 
   return (

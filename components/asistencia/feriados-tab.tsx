@@ -42,6 +42,7 @@ import {
 
 import { BotonNuevo } from "@/components/shared/boton-nuevo"
 import { HeaderSeccion } from "@/components/shared/header-seccion"
+import { paginarFilas, TablaPaginacion } from "@/components/shared/paginacion-tabla"
 import {
   AccionesFila,
   CampoAcceso,
@@ -69,15 +70,20 @@ export function FeriadosTab() {
   const puedeEliminar = puedeConfigurar
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editando, setEditando] = useState<DiaFeriadoResponse | null>(null)
+  const [pagina, setPagina] = useState(0)
 
   // Los próximos feriados primero.
   const ordenados = [...(data ?? [])].sort((a, b) =>
     b.fecha.localeCompare(a.fecha)
   )
+  const paginacion = paginarFilas(ordenados, pagina)
 
   async function handleEliminar(f: DiaFeriadoResponse) {
     try {
       await crud.eliminar.mutateAsync(f.idDiaFeriado)
+      if (paginacion.content.length === 1 && paginacion.number > 0) {
+        setPagina(paginacion.number - 1)
+      }
       toast.success(
         `Feriado del ${formatearFecha(f.fecha)} eliminado`
       )
@@ -124,7 +130,7 @@ export function FeriadosTab() {
             ) : !ordenados.length ? (
               <MensajeSinDatos columnas={5} mensaje="Aún no hay días feriados." />
             ) : (
-              ordenados.map((f) => (
+              paginacion.content.map((f) => (
                 <TableRow key={f.idDiaFeriado}>
                   <TableCell className="font-medium">
                     {formatearFecha(f.fecha)}
@@ -157,6 +163,7 @@ export function FeriadosTab() {
             )}
           </TableBody>
         </Table>
+        <TablaPaginacion data={isLoading || isError ? null : paginacion} onPage={setPagina} />
         {isError && (
           <Button variant="outline" size="sm" onClick={() => refetch()}>
             Reintentar
