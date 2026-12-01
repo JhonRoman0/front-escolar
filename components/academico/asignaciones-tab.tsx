@@ -40,6 +40,7 @@ import {
 import { ConfirmarEliminar } from "@/components/seguridad/confirmar-eliminar"
 import { BotonReintentar } from "@/components/shared/boton-reintentar"
 import { FilterSelect } from "@/components/shared/filter-select"
+import { BuscadorTabla } from "@/components/shared/buscador-tabla"
 import { HeaderSeccion } from "@/components/shared/header-seccion"
 import { TablaPaginacion } from "@/components/shared/paginacion-tabla"
 import { SelectorHora } from "@/components/shared/selector-hora"
@@ -74,13 +75,49 @@ import {
 } from "@/lib/api/academico"
 import { asignacionSchema, type AsignacionValues } from "@/lib/schemas/academico"
 import { usePuede } from "@/hooks/use-permisos"
+import { coincideBusqueda, tokensBusqueda } from "@/lib/busqueda"
 
 function nombreDia(dia: number) {
   return DIAS_CLASE.find((d) => d.value === dia)?.label ?? String(dia)
 }
 
-function formatoHorario(h: { diaSemana: number; horaInicio: string; horaFin: string; aula: string }) {
-  return `${nombreDia(h.diaSemana)} ${horaCorta(h.horaInicio)}–${horaCorta(h.horaFin)} · ${h.aula}`
+type HorarioFila = AsignacionResponse["horarios"][number]
+
+/**
+ * Horario semanal de una asignación: un renglón por día (Lun, Mar...) con sus
+ * franjas en orden. El salón más usado se muestra una vez al pie; solo las
+ * franjas en otro salón lo indican al lado.
+ */
+function HorarioSemanal({ horarios }: { horarios: HorarioFila[] }) {
+  if (!horarios.length) return <span className="text-muted-foreground">Sin horario</span>
+  const usos = new Map<string, number>()
+  horarios.forEach((h) => usos.set(h.aula, (usos.get(h.aula) ?? 0) + 1))
+  const principal = [...usos.entries()].sort((a, b) => b[1] - a[1])[0][0]
+  const ordenados = [...horarios].sort(
+    (a, b) => a.diaSemana - b.diaSemana || a.horaInicio.localeCompare(b.horaInicio)
+  )
+  const dias = [...new Set(ordenados.map((h) => h.diaSemana))]
+  const corto = (dia: number) => DIAS_CLASE.find((d) => d.value === dia)?.corto ?? String(dia)
+  return (
+    <div className="space-y-0.5 text-xs">
+      {dias.map((dia) => (
+        <div key={dia} className="flex gap-2">
+          <span className="w-8 shrink-0 font-semibold text-foreground">{corto(dia)}</span>
+          <span className="text-muted-foreground">
+            {ordenados
+              .filter((h) => h.diaSemana === dia)
+              .map((h) => (
+                <span key={h.idHorario} className="mr-2 inline-block whitespace-nowrap tabular-nums">
+                  {horaCorta(h.horaInicio)}–{horaCorta(h.horaFin)}
+                  {h.aula !== principal && <span className="text-foreground"> ({h.aula})</span>}
+                </span>
+              ))}
+          </span>
+        </div>
+      ))}
+      <p className="pt-0.5 text-[11px] text-muted-foreground">{principal}</p>
+    </div>
+  )
 }
 
 const HORARIO_VACIO = { idAula: 0, diaSemana: 1, horaInicio: "", horaFin: "" }
@@ -136,25 +173,79 @@ export default function AsignacionesTab() {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editando, setEditando] = useState<AsignacionResponse | null>(null)
   const [page, setPage] = useState(0)
+  const [filtroGrado, setFiltroGrado] = useState("")
+  const [filtroSeccion, setFiltroSeccion] = useState("")
+  const [filtroDocente, setFiltroDocente] = useState("")
+  const [busqueda, setBusqueda] = useState("")
+
+  // Al cambiar de año o nivel, los grados, secciones y docentes son otros.
+  function limpiarFiltros() {
+    setFiltroGrado("")
+    setFiltroSeccion("")
+    setFiltroDocente("")
+    setPage(0)
+  }
 
   function cambiarAnio(id: number) {
     filtros.setIdAnio(id)
-    setPage(0)
+    limpiarFiltros()
   }
 
   function cambiarNivel(id: number) {
     filtros.setIdNivel(id)
-    setPage(0)
+    limpiarFiltros()
   }
 
   // Por comenzar: todo. Vigente: solo se crea lo que falta. Cerrado: nada.
   const editable = anio?.estado === ESTADO_ANIO.POR_COMENZAR
   const creable = !!anio && anio.estado !== ESTADO_ANIO.CERRADO
 
-  const asignaciones = useMemo(
-    () => (data ?? []).filter((a) => a.idAnio === idAnio && a.idNivel === idNivel),
-    [data, idAnio, idNivel]
+  // Del año y nivel, ordenadas para que cada sección quede junta (grado, sección, curso).
+  const delNivel = useMemo(() => {
+    const lista = (data ?? []).filter((a) => a.idAnio === idAnio && a.idNivel === idNivel)
+    const ordenGrado = new Map<number, number>()
+    lista.forEach((a) => {
+      if (!ordenGrado.has(a.idGrado)) ordenGrado.set(a.idGrado, ordenGrado.size)
+    })
+    return [...lista].sort(
+      (a, b) =>
+        (ordenGrado.get(a.idGrado) ?? 0) - (ordenGrado.get(b.idGrado) ?? 0) ||
+        a.seccion.localeCompare(b.seccion) ||
+        a.curso.localeCompare(b.curso)
+    )
+  }, [data, idAnio, idNivel])
+
+  const opcionesGrado = useMemo(() => {
+    const vistos = new Map<number, string>()
+    delNivel.forEach((a) => vistos.set(a.idGrado, a.grado))
+    return [...vistos].map(([id, nombre]) => ({ value: String(id), label: nombre }))
+  }, [delNivel])
+  const opcionesSeccion = useMemo(
+    () =>
+      [...new Set(delNivel.filter((a) => !filtroGrado || String(a.idGrado) === filtroGrado).map((a) => a.seccion))]
+        .sort()
+        .map((sec) => ({ value: sec, label: sec })),
+    [delNivel, filtroGrado]
   )
+  const opcionesDocente = useMemo(() => {
+    const vistos = new Map<number, string>()
+    delNivel.forEach((a) => vistos.set(a.idDocente, a.docente))
+    return [...vistos]
+      .sort((a, b) => a[1].localeCompare(b[1]))
+      .map(([id, nombre]) => ({ value: String(id), label: nombre }))
+  }, [delNivel])
+
+  const asignaciones = useMemo(() => {
+    const tokens = tokensBusqueda(busqueda)
+    return delNivel.filter(
+      (a) =>
+        (!filtroGrado || String(a.idGrado) === filtroGrado) &&
+        (!filtroSeccion || a.seccion === filtroSeccion) &&
+        (!filtroDocente || String(a.idDocente) === filtroDocente) &&
+        coincideBusqueda([a.curso, a.docente], tokens)
+    )
+  }, [delNivel, filtroGrado, filtroSeccion, filtroDocente, busqueda])
+  const hayFiltros = !!(filtroGrado || filtroSeccion || filtroDocente || busqueda)
 
   const totalRegistros = asignaciones.length
   const totalPaginas = Math.ceil(totalRegistros / TAMANIO_PAGINA)
@@ -171,6 +262,34 @@ export default function AsignacionesTab() {
     first: pagina === 0,
     last: pagina >= totalPaginas - 1,
     empty: totalRegistros === 0,
+  }
+
+  // Función (no componente): así el diálogo de eliminar no se desmonta al recargar los datos.
+  function accionesDe(asignacion: AsignacionResponse) {
+    return (
+      <div className="flex shrink-0 justify-center gap-2">
+        {puedeActualizar && (
+          <Button
+            variant="outline"
+            size="icon-sm"
+            aria-label={`Editar ${asignacion.curso}`}
+            onClick={() => {
+              setEditando(asignacion)
+              setDialogOpen(true)
+            }}
+          >
+            <Pencil />
+          </Button>
+        )}
+        {puedeEliminar && (
+          <ConfirmarEliminar
+            titulo="Eliminar asignación"
+            descripcion={`Se eliminará la asignación de "${asignacion.curso}" (${asignacion.docente}).`}
+            onConfirm={() => handleEliminar(asignacion)}
+          />
+        )}
+      </div>
+    )
   }
 
   async function handleEliminar(asignacion: AsignacionResponse) {
@@ -231,9 +350,52 @@ export default function AsignacionesTab() {
               onAnio={cambiarAnio}
               onNivel={cambiarNivel}
             />
+            <FilterSelect
+              label="Grado"
+              value={filtroGrado}
+              onValueChange={(v) => {
+                setFiltroGrado(v)
+                setFiltroSeccion("")
+                setPage(0)
+              }}
+              options={opcionesGrado}
+              className="w-full sm:w-[170px]"
+            />
+            <FilterSelect
+              label="Sección"
+              value={filtroSeccion}
+              onValueChange={(v) => {
+                setFiltroSeccion(v)
+                setPage(0)
+              }}
+              options={opcionesSeccion}
+              className="w-full sm:w-[140px]"
+            />
+            <FilterSelect
+              label="Docente"
+              value={filtroDocente}
+              onValueChange={(v) => {
+                setFiltroDocente(v)
+                setPage(0)
+              }}
+              options={opcionesDocente}
+              opcionesLargas
+              className="w-full sm:w-[230px]"
+            />
+            <BuscadorTabla
+              value={busqueda}
+              onValueChange={(v) => {
+                setBusqueda(v)
+                setPage(0)
+              }}
+              placeholder="Buscar curso o docente..."
+              aria-label="Buscar curso o docente"
+              className="w-full sm:w-[220px]"
+            />
           </div>
 
-          <div className="overflow-x-auto rounded-lg border">
+          {/* Escritorio: tabla. Celular: una tarjeta por asignación. */}
+          <div className="hidden overflow-x-auto rounded-lg border md:block">
             <Table>
               <TableHeader appearance="soft-gray">
                 <TableRow>
@@ -241,8 +403,10 @@ export default function AsignacionesTab() {
                   <TableHead>Turno</TableHead>
                   <TableHead>Curso</TableHead>
                   <TableHead>Docente</TableHead>
-                  <TableHead className="text-center">Horarios</TableHead>
-                  <TableHead className="text-center">Acciones</TableHead>
+                  <TableHead>Horario semanal</TableHead>
+                  {(puedeActualizar || puedeEliminar) && editable && (
+                    <TableHead className="text-center">Acciones</TableHead>
+                  )}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -251,57 +415,65 @@ export default function AsignacionesTab() {
                 ) : isError ? (
                   <MensajeSinDatos columnas={6} mensaje="No se pudo cargar. Recarga la pantalla." />
                 ) : !asignaciones.length ? (
-                  <MensajeSinDatos
-                    columnas={6}
-                    mensaje={`Aún no hay asignaciones de ${nivel?.nombre ?? "este nivel"} en el año ${anio?.anio ?? ""}.`}
-                  />
+                  <MensajeSinDatos columnas={6} mensaje={`${hayFiltros ? "No hay asignaciones con esos filtros" : `Aún no hay asignaciones de ${nivel?.nombre ?? "este nivel"} en el año ${anio?.anio ?? ""}`}.`} />
                 ) : (
-                  asignacionesPaginadas.map((asignacion) => (
-                    <TableRow key={asignacion.idAsignacion}>
-                      <TableCell className="font-medium">
-                        {asignacion.grado} {asignacion.seccion}
-                      </TableCell>
-                      <TableCell>{asignacion.turno}</TableCell>
-                      <TableCell>{asignacion.curso}</TableCell>
-                      <TableCell>{asignacion.docente}</TableCell>
-                      <TableCell className="text-center">
-                        <div className="flex flex-wrap justify-center gap-1">
-                          {asignacion.horarios.map((h) => (
-                            <Badge key={h.idHorario} variant="secondary">
-                              {formatoHorario(h)}
-                            </Badge>
-                          ))}
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-center">
-                        <div className="flex justify-center gap-2">
-                          {puedeActualizar && editable && (
-                            <Button
-                              variant="outline"
-                              size="icon-sm"
-                              aria-label={`Editar ${asignacion.curso}`}
-                              onClick={() => {
-                                setEditando(asignacion)
-                                setDialogOpen(true)
-                              }}
-                            >
-                              <Pencil />
-                            </Button>
-                          )}
-                          {puedeEliminar && editable && (
-                            <ConfirmarEliminar
-                              titulo="Eliminar asignación"
-                              descripcion={`Se eliminará la asignación de "${asignacion.curso}" (${asignacion.docente}).`}
-                              onConfirm={() => handleEliminar(asignacion)}
-                            />
-                          )}
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))
+                  asignacionesPaginadas.map((asignacion, i) => {
+                    // La sección solo se escribe en su primera fila: así se ve dónde empieza cada una.
+                    const anterior = asignacionesPaginadas[i - 1]
+                    const nuevaSeccion = !anterior || anterior.idGradoSeccion !== asignacion.idGradoSeccion
+                    return (
+                      <TableRow
+                        key={asignacion.idAsignacion}
+                        className={nuevaSeccion && i > 0 ? "border-t-2" : undefined}
+                      >
+                        <TableCell className="align-top font-medium whitespace-nowrap">
+                          {nuevaSeccion ? `${asignacion.grado} ${asignacion.seccion}` : ""}
+                        </TableCell>
+                        <TableCell className="align-top text-muted-foreground">
+                          {nuevaSeccion ? asignacion.turno : ""}
+                        </TableCell>
+                        <TableCell className="align-top">{asignacion.curso}</TableCell>
+                        <TableCell className="align-top">{asignacion.docente}</TableCell>
+                        <TableCell className="align-top">
+                          <HorarioSemanal horarios={asignacion.horarios} />
+                        </TableCell>
+                        {(puedeActualizar || puedeEliminar) && editable && (
+                          <TableCell className="align-top text-center">
+                            {accionesDe(asignacion)}
+                          </TableCell>
+                        )}
+                      </TableRow>
+                    )
+                  })
                 )}
               </TableBody>
             </Table>
+          </div>
+
+          <div className="space-y-2 md:hidden">
+            {isLoading ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">Cargando…</p>
+            ) : isError ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">No se pudo cargar. Recarga la pantalla.</p>
+            ) : !asignaciones.length ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">{`${hayFiltros ? "No hay asignaciones con esos filtros" : `Aún no hay asignaciones de ${nivel?.nombre ?? "este nivel"} en el año ${anio?.anio ?? ""}`}.`}</p>
+            ) : (
+              asignacionesPaginadas.map((asignacion) => (
+                <div key={asignacion.idAsignacion} className="space-y-2 rounded-xl border p-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold">{asignacion.curso}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {asignacion.grado} {asignacion.seccion} · {asignacion.turno}
+                      </p>
+                      <p className="text-xs">{asignacion.docente}</p>
+                    </div>
+                    {(puedeActualizar || puedeEliminar) && editable && accionesDe(asignacion)}
+                  </div>
+                  <HorarioSemanal horarios={asignacion.horarios} />
+                </div>
+              ))
+            )}
           </div>
 
           {isError && <BotonReintentar refetch={refetch} />}
