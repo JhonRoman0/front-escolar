@@ -42,7 +42,7 @@ import {
   useEliminarMotivoCambioDocente,
   useMotivosCambioDocente,
 } from "@/hooks/use-academico"
-import { ACCESO, type MotivoCambioDocenteResponse } from "@/lib/api/academico"
+import { type MotivoCambioDocenteResponse } from "@/lib/api/academico"
 import {
   motivoCambioDocenteSchema,
   type MotivoCambioDocenteValues,
@@ -73,10 +73,8 @@ export default function MotivosCambioDocenteTab({
   const [pagina, setPagina] = useState(0)
   const [busqueda, buscar] = useState("")
   const [aplicabilidad, setAplicabilidad] = useState("")
-  const [estado, setEstado] = useState("")
   const tokens = tokensBusqueda(busqueda)
-  const visibles = motivos.filter(motivo => (!estado || String(motivo.activo ? ACCESO.ACTIVO : ACCESO.INACTIVO) === estado)
-    && (!aplicabilidad || (aplicabilidad === "temporal" ? motivo.aplicaTemporal : motivo.aplicaDefinitivo))
+  const visibles = motivos.filter(motivo => (!aplicabilidad || (aplicabilidad === "temporal" ? motivo.aplicaTemporal : motivo.aplicaDefinitivo))
     && coincideBusqueda([motivo.nombre], tokens))
   const paginacion = paginarFilas(visibles, pagina)
 
@@ -117,11 +115,9 @@ export default function MotivosCambioDocenteTab({
           filtros={[
             { label: "Aplicabilidad", value: aplicabilidad, onValueChange: setAplicabilidad,
               options: opcionesFiltro({ temporal: "Temporal", definitiva: "Definitiva" }) },
-            { label: "Estado", value: estado, onValueChange: setEstado,
-              options: opcionesFiltro({ [ACCESO.ACTIVO]: "Activo", [ACCESO.INACTIVO]: "Inactivo" }) },
           ]}
           reiniciarPagina={() => setPagina(0)}
-          limpiar={() => { buscar(""); setAplicabilidad(""); setEstado("") }}
+          limpiar={() => { buscar(""); setAplicabilidad("") }}
         />
         <div className="overflow-x-auto rounded-lg border">
           <Table>

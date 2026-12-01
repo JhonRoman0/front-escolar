@@ -7,7 +7,7 @@ import { coincideBusqueda, tokensBusqueda } from "@/lib/busqueda"
 import { SelectorDocente } from "./selector-docente"
 import { useState } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { Ban, Check, Eye, MessageSquareText, Pencil, StopCircle } from "lucide-react"
+import { Ban, Check, Eye, Pencil, StopCircle } from "lucide-react"
 import { Controller, useForm, useWatch } from "react-hook-form"
 import { toast } from "sonner"
 import * as z from "zod"
@@ -202,11 +202,6 @@ export default function SuspensionesTab() {
                   const puedeEditar = suspension.puedeEditar ?? (programada || vigente)
                   const puedeCancelar = suspension.puedeCancelar ?? programada
                   const puedeFinalizar = suspension.puedeFinalizar ?? vigente
-                  const conIncidencia = Boolean(
-                    suspension.incidencia ||
-                      suspension.motivoIncidencia?.trim() ||
-                      suspension.motivoResolucion?.trim()
-                  )
                   return (
                     <TableRow key={suspension.idSuspension}>
                       <TableCell className="font-medium">{suspension.docente}</TableCell>
@@ -234,17 +229,6 @@ export default function SuspensionesTab() {
                               onClick={() => setDetalle(suspension)}
                             >
                               <Eye />
-                            </Button>
-                          )}
-                          {puedeLeer && conIncidencia && (
-                            <Button
-                              variant="outline"
-                              size="icon-sm"
-                              title="Ver incidencia"
-                              aria-label={`Ver incidencia de la suspensión de ${suspension.docente}`}
-                              onClick={() => setDetalle(suspension)}
-                            >
-                              <MessageSquareText />
                             </Button>
                           )}
                           {puedeActualizar && puedeEditar && (programada || vigente) && (
