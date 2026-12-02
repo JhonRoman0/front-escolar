@@ -39,7 +39,6 @@ export default function SuspensionDetalleDialog({ open, onOpenChange, suspension
     finReal: fechaDetalle(suspension.fechaFinalizacion),
     programado: estado === ESTADO_SUSPENSION.PROGRAMADA,
     cancelado: estado === ESTADO_SUSPENSION.CANCELADA,
-    etiquetaFinalizado: "Finalizada el",
   })
   const hayIncidencia = Boolean(
     suspension.incidencia ||

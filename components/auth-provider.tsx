@@ -289,12 +289,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const contexto = idContextoSesion()
     async function revisarCuenta() {
       try {
-        const actual = await authApi.me()
+        const [actual, permisosActuales] = await Promise.all([authApi.me(), authApi.mePermisos()])
         if (!esContextoActual(contexto)) return
         // Solo se reemplaza si cambió algo (evita volver a pintar sin motivo).
         setUsuario((previo) =>
           previo && JSON.stringify(previo) === JSON.stringify(actual) ? previo : actual
         )
+        // Cambio de docente: cambia su vínculo (qué secciones ve), no sus permisos.
+        // Se actualiza en silencio; si cambiaron los permisos, decide verificarPermisos.
+        const guardados = getPermisos<PermisosRolResponse>()
+        if (
+          guardados &&
+          guardados.idRol === permisosActuales.idRol &&
+          canonizarPermisos(guardados) === canonizarPermisos(permisosActuales) &&
+          guardados.vinculo !== permisosActuales.vinculo
+        ) {
+          setPermisos(permisosActuales)
+          setPermisosState(permisosActuales)
+        }
       } catch {
         // 401: apiFetch ya cerró la sesión; otros errores: se reintenta en el próximo aviso.
       }

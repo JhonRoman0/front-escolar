@@ -26,10 +26,8 @@ import SuspensionDetalleDialog from "@/components/academico/suspension-detalle-d
 import {
   ETIQUETA_ESTADO_CAMBIO,
   ETIQUETA_ESTADO_SUSPENSION,
-  ETIQUETA_TIPO_CAMBIO,
   VARIANTE_ESTADO_CAMBIO,
   VARIANTE_ESTADO_SUSPENSION,
-  VARIANTE_TIPO_CAMBIO,
   estadoSuspension,
 } from "@/components/academico/cambios-docente-constantes"
 import { useCambiosDocente, useSuspensiones } from "@/hooks/use-academico"
@@ -48,7 +46,6 @@ type Origen =
 
 type FilaHistorial = {
   id: string
-  tipo: string
   estado: string
   variante: Variante
   docenteAnterior: string
@@ -99,7 +96,7 @@ export default function CambiosDocenteTab() {
     [...new Set(valores.filter((valor): valor is string => Boolean(valor)))]
       .sort().map((value) => ({ value, label: value }))
   const visibles = filas.filter(fila => (!anio || anioDe(fila) === anio)
-    && (!tipo || fila.tipo === tipo) && (!estado || fila.estado === estado)
+    && (!tipo || fila.origen.tipo === tipo) && (!estado || fila.estado === estado)
     && coincideBusqueda([fila.docenteAnterior, fila.docenteNuevo], tokens))
   const paginacion = paginarFilas(visibles, pagina)
 
@@ -129,7 +126,8 @@ export default function CambiosDocenteTab() {
         <FiltrosCambiosDocente busqueda={busqueda} onBuscar={buscar} placeholder="Buscar por nombre"
           filtros={[
             { label: "Año escolar", value: anio, onValueChange: setAnio, options: opciones(filas.map(anioDe)).reverse() },
-            { label: "Tipo", value: tipo, onValueChange: setTipo, options: opciones(filas.map(fila => fila.tipo)) },
+            { label: "Tipo", value: tipo, onValueChange: setTipo,
+              options: [{ value: "cambio", label: "Cambio" }, { value: "suspension", label: "Suspensión" }] },
             { label: "Estado", value: estado, onValueChange: setEstado, options: opciones(filas.map(fila => fila.estado)) },
           ]}
           reiniciarPagina={() => setPagina(0)}
@@ -158,8 +156,8 @@ export default function CambiosDocenteTab() {
               ) : (
                 paginacion.content.map((fila) => (
                   <TableRow key={fila.id}>
-                    <TableCell>
-                      <Badge variant={VARIANTE_TIPO_CAMBIO}>{fila.tipo}</Badge>
+                    <TableCell className="text-sm">
+                      {fila.origen.tipo === "suspension" ? "Suspensión" : "Cambio"}
                     </TableCell>
                     <TableCell>
                       <Badge variant={fila.variante}>{fila.estado}</Badge>
@@ -218,7 +216,6 @@ export default function CambiosDocenteTab() {
 function filaCambio(cambio: CambioDocenteResponse): FilaHistorial {
   return {
     id: `cambio-${cambio.idCambio}`,
-    tipo: ETIQUETA_TIPO_CAMBIO[cambio.tipo],
     estado: ETIQUETA_ESTADO_CAMBIO[cambio.estado],
     variante: VARIANTE_ESTADO_CAMBIO[cambio.estado],
     docenteAnterior: cambio.docenteAnterior,
@@ -236,7 +233,6 @@ function filaSuspension(suspension: SuspensionResponse): FilaHistorial {
   const estado = estadoSuspension(suspension)
   return {
     id: `suspension-${suspension.idSuspension}`,
-    tipo: "Suspensión",
     estado: ETIQUETA_ESTADO_SUSPENSION[estado],
     variante: VARIANTE_ESTADO_SUSPENSION[estado],
     docenteAnterior: suspension.docente,

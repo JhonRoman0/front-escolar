@@ -6,10 +6,8 @@ import { fechaHoyISO, isoADate } from "@/lib/fechas"
 import {
   ESTADO_CAMBIO,
   ESTADO_SUSPENSION,
-  TIPO_CAMBIO_DOCENTE,
   type EstadoCambio,
   type EstadoSuspension,
-  type TipoCambioDocente,
 } from "@/lib/schemas/academico"
 
 export { ESTADO_CAMBIO, ESTADO_SUSPENSION }
@@ -33,22 +31,16 @@ export const VARIANTE_ESTADO_CAMBIO: Record<EstadoCambio, VarianteBadge> = {
   [ESTADO_CAMBIO.CANCELADO]: "outline",
 }
 
-export const ETIQUETA_TIPO_CAMBIO: Record<TipoCambioDocente, string> = {
-  [TIPO_CAMBIO_DOCENTE.TEMPORAL]: "Temporal",
-  [TIPO_CAMBIO_DOCENTE.DEFINITIVO]: "Definitivo",
-}
-
-export const VARIANTE_TIPO_CAMBIO: VarianteBadge = "info"
-
 export function etiquetaCantidadAsignaciones(cantidad: number): string {
   return `${cantidad} ${cantidad === 1 ? "asignación" : "asignaciones"}`
 }
 
+// Mismos nombres que el cambio de docente: en el historial se leen juntos.
 export const ETIQUETA_ESTADO_SUSPENSION: Record<EstadoSuspension, string> = {
-  [ESTADO_SUSPENSION.PROGRAMADA]: "Programada",
+  [ESTADO_SUSPENSION.PROGRAMADA]: "Programado",
   [ESTADO_SUSPENSION.VIGENTE]: "Vigente",
-  [ESTADO_SUSPENSION.FINALIZADA]: "Finalizada",
-  [ESTADO_SUSPENSION.CANCELADA]: "Cancelada",
+  [ESTADO_SUSPENSION.FINALIZADA]: "Finalizado",
+  [ESTADO_SUSPENSION.CANCELADA]: "Cancelado",
 }
 
 export const VARIANTE_ESTADO_SUSPENSION: Record<EstadoSuspension, VarianteBadge> = {

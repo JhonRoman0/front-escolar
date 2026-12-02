@@ -28,9 +28,9 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { BotonGuardar } from "@/components/shared/boton-guardar"
-import { ETIQUETA_TIPO_CAMBIO } from "@/components/academico/cambios-docente-constantes"
 import {
   useActualizarCambioDocente,
+  useAniosEscolares,
   useAsignacionesParaCambio,
   useCrearCambioDocente,
   useDocentes,
@@ -39,19 +39,15 @@ import {
 import {
   ACCESO,
   DIAS_CLASE,
+  ESTADO_ANIO,
   horaCorta,
   type AsignacionResponse,
   type CambioDocenteRequest,
   type CambioDocenteResponse,
   type HorarioResponse,
 } from "@/lib/api/academico"
-import { fechaHoyISO } from "@/lib/fechas"
-import {
-  cambioDocenteSchema,
-  TIPO_CAMBIO_DOCENTE,
-  type CambioDocenteValues,
-  type TipoCambioDocente,
-} from "@/lib/schemas/academico"
+import { fechaHoyISO, formatearFecha } from "@/lib/fechas"
+import { cambioDocenteSchema, type CambioDocenteValues } from "@/lib/schemas/academico"
 
 export type ModoCambioDocente = "crear" | "editar-programado" | "editar-vigente"
 
@@ -64,7 +60,6 @@ type Props = {
 
 function valoresIniciales(cambio?: CambioDocenteResponse | null): CambioDocenteValues {
   return {
-    tipo: cambio?.tipo ?? TIPO_CAMBIO_DOCENTE.TEMPORAL,
     fechaInicio: cambio?.fechaInicio ?? fechaHoyISO(),
     fechaFin: cambio?.fechaFin ?? "",
     idMotivo: cambio?.idMotivo ?? 0,
@@ -189,13 +184,20 @@ export default function CambioDocenteFormDialog({
   const { data: docentes = [] } = useDocentes(!esVigente)
   const opcionesDocentes = docentes.map(d => ({ id: d.idDocente, nombre: [d.nombre, d.apellidoPat, d.apellidoMat].filter(Boolean).join(" ") }))
   const { data: motivos = [], isLoading: cargandoMotivos } = useMotivosCambioDocente()
+  // El cambio pertenece al año de sus asignaciones: el vigente al crear, el suyo al editar.
+  const { data: anios = [] } = useAniosEscolares()
+  const anioDelCambio = cambio
+    ? anios.find((a) => a.idAnio === cambio.idAnio)
+    : anios.find((a) => a.estado === ESTADO_ANIO.VIGENTE)
+  const minFecha = anioDelCambio?.fechaInicio ?? undefined
+  const maxFecha = anioDelCambio?.fechaFin ?? undefined
   const { data: asignacionesTitular = [], isSuccess: titularCargado } = useAsignacionesParaCambio(esVigente ? null : idTitular)
 
   const form = useForm<CambioDocenteValues>({
     resolver: esVigente ? undefined : zodResolver(cambioDocenteSchema),
     defaultValues: valoresIniciales(cambio),
   })
-  const tipo = useWatch({ control: form.control, name: "tipo" })
+  const fechaInicioElegida = useWatch({ control: form.control, name: "fechaInicio" })
   const idsAsignacion = useWatch({ control: form.control, name: "idsAsignacion" }) ?? []
   const idDocenteSustituto = useWatch({ control: form.control, name: "idDocenteSustituto" }) ?? 0
 
@@ -207,11 +209,7 @@ export default function CambioDocenteFormDialog({
   const activasSustituto = asignacionesSustituto.filter(
     (asignacion) => asignacion.accesoId === ACCESO.ACTIVO
   )
-  const motivosDisponibles = motivos.filter(
-    (motivo) =>
-      motivo.activo &&
-      (tipo === TIPO_CAMBIO_DOCENTE.TEMPORAL ? motivo.aplicaTemporal : motivo.aplicaDefinitivo)
-  )
+  const motivosDisponibles = motivos.filter((motivo) => motivo.activo)
   const todasSeleccionadas =
     activasTitular.length > 0 && activasTitular.every((a) => idsAsignacion.includes(a.idAsignacion))
 
@@ -270,8 +268,12 @@ export default function CambioDocenteFormDialog({
 
   async function guardar(values: CambioDocenteValues) {
     if (!cambio && modo !== "crear") return
+    // En un vigente la fecha fin se mueve pero no se quita: para terminarlo, Finalizar.
+    if (esVigente && cambio?.fechaFin && !values.fechaFin) {
+      form.setError("fechaFin", { message: "No se puede quitar la fecha de fin de un cambio vigente; usa Finalizar" })
+      return
+    }
     const data: CambioDocenteRequest = {
-      tipo: values.tipo,
       fechaInicio: values.fechaInicio,
       fechaFin: values.fechaFin || null,
       idMotivo: values.idMotivo,
@@ -315,46 +317,16 @@ export default function CambioDocenteFormDialog({
                 Solo puedes editar el motivo, la fecha de fin y las observaciones.
               </p>
             )}
+            {anioDelCambio && (
+              <p className="text-sm text-muted-foreground">
+                Año escolar <span className="font-medium text-foreground">{anioDelCambio.anio}</span>
+                {anioDelCambio.fechaInicio && anioDelCambio.fechaFin && (
+                  <> · {formatearFecha(anioDelCambio.fechaInicio)} – {formatearFecha(anioDelCambio.fechaFin)}</>
+                )}
+              </p>
+            )}
 
             <FieldGroup columnas={2}>
-              {!esVigente && (
-                <Controller
-                  control={form.control}
-                  name="tipo"
-                  render={({ field }) => (
-                    <Field>
-                      <FieldLabel>Tipo</FieldLabel>
-                      <FieldContent>
-                        <Select
-                          value={field.value}
-                          onValueChange={(valor) => {
-                            const siguiente = valor as TipoCambioDocente
-                            field.onChange(siguiente)
-                            form.setValue("idMotivo", 0)
-                            if (siguiente === TIPO_CAMBIO_DOCENTE.DEFINITIVO) {
-                              form.setValue("fechaFin", "")
-                            }
-                          }}
-                        >
-                          <SelectTrigger className="w-full">
-                            <SelectValue>{ETIQUETA_TIPO_CAMBIO[field.value]}</SelectValue>
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectGroup>
-                              {Object.values(TIPO_CAMBIO_DOCENTE).map((valor) => (
-                                <SelectItem key={valor} value={valor}>
-                                  {ETIQUETA_TIPO_CAMBIO[valor]}
-                                </SelectItem>
-                              ))}
-                            </SelectGroup>
-                          </SelectContent>
-                        </Select>
-                        <FieldError errors={[form.formState.errors.tipo]} />
-                      </FieldContent>
-                    </Field>
-                  )}
-                />
-              )}
               <Controller
                 control={form.control}
                 name="idMotivo"
@@ -374,7 +346,7 @@ export default function CambioDocenteFormDialog({
                           <p className="text-sm text-muted-foreground">Cargando motivos…</p>
                         ) : !motivosDisponibles.length && !nombreMotivoSeleccionado ? (
                           <p className="text-sm text-muted-foreground">
-                            No hay motivos configurados para este tipo. Configúralos en el apartado Motivos.
+                            No hay motivos configurados. Configúralos en el apartado Motivos.
                           </p>
                         ) : (
                           <Select
@@ -414,28 +386,35 @@ export default function CambioDocenteFormDialog({
                     <Field>
                       <FieldLabel>Fecha de inicio</FieldLabel>
                       <FieldContent>
-                        <Input type="date" {...field} />
+                        <Input type="date" min={minFecha} max={maxFecha} {...field} />
                         <FieldError errors={[form.formState.errors.fechaInicio]} />
                       </FieldContent>
                     </Field>
                   )}
                 />
               )}
-              {tipo === TIPO_CAMBIO_DOCENTE.TEMPORAL && (
-                <Controller
-                  control={form.control}
-                  name="fechaFin"
-                  render={({ field }) => (
-                    <Field>
-                      <FieldLabel>Fecha de fin (opcional)</FieldLabel>
-                      <FieldContent>
-                        <Input type="date" value={field.value ?? ""} onChange={field.onChange} />
-                        <FieldError errors={[form.formState.errors.fechaFin]} />
-                      </FieldContent>
-                    </Field>
-                  )}
-                />
-              )}
+              <Controller
+                control={form.control}
+                name="fechaFin"
+                render={({ field }) => (
+                  <Field>
+                    <FieldLabel>Fecha de fin (opcional)</FieldLabel>
+                    <FieldContent>
+                      <Input
+                        type="date"
+                        min={(esVigente ? cambio?.fechaInicio : fechaInicioElegida) || minFecha}
+                        max={maxFecha}
+                        value={field.value ?? ""}
+                        onChange={field.onChange}
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        Vacía: el cambio es permanente por el resto del año. Con fecha: las clases vuelven al titular ese día.
+                      </p>
+                      <FieldError errors={[form.formState.errors.fechaFin]} />
+                    </FieldContent>
+                  </Field>
+                )}
+              />
             </FieldGroup>
 
             {!esVigente && (

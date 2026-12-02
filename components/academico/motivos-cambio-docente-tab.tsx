@@ -1,6 +1,6 @@
 "use client"
 
-import { FiltrosCambiosDocente, opcionesFiltro } from "./filtros-cambios-docente"
+import { FiltrosCambiosDocente } from "./filtros-cambios-docente"
 import { paginarFilas, TablaPaginacion } from "@/components/shared/paginacion-tabla"
 import { coincideBusqueda, tokensBusqueda } from "@/lib/busqueda"
 
@@ -10,10 +10,8 @@ import { Settings2 } from "lucide-react"
 import { Controller, useForm } from "react-hook-form"
 import { toast } from "sonner"
 
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import { Checkbox } from "@/components/ui/checkbox"
 import {
   Dialog,
   DialogBody,
@@ -53,8 +51,6 @@ function valoresInicialesMotivo(
 ): MotivoCambioDocenteValues {
   return {
     nombre: motivo?.nombre ?? "",
-    aplicaTemporal: motivo?.aplicaTemporal ?? true,
-    aplicaDefinitivo: motivo?.aplicaDefinitivo ?? true,
   }
 }
 
@@ -72,10 +68,8 @@ export default function MotivosCambioDocenteTab({
 
   const [pagina, setPagina] = useState(0)
   const [busqueda, buscar] = useState("")
-  const [aplicabilidad, setAplicabilidad] = useState("")
   const tokens = tokensBusqueda(busqueda)
-  const visibles = motivos.filter(motivo => (!aplicabilidad || (aplicabilidad === "temporal" ? motivo.aplicaTemporal : motivo.aplicaDefinitivo))
-    && coincideBusqueda([motivo.nombre], tokens))
+  const visibles = motivos.filter(motivo => coincideBusqueda([motivo.nombre], tokens))
   const paginacion = paginarFilas(visibles, pagina)
 
   function manejarOpenChange(open: boolean) {
@@ -112,47 +106,32 @@ export default function MotivosCambioDocenteTab({
         />
 
         <FiltrosCambiosDocente busqueda={busqueda} onBuscar={buscar} placeholder="Buscar motivo"
-          filtros={[
-            { label: "Aplicabilidad", value: aplicabilidad, onValueChange: setAplicabilidad,
-              options: opcionesFiltro({ temporal: "Temporal", definitiva: "Definitiva" }) },
-          ]}
+          filtros={[]}
           reiniciarPagina={() => setPagina(0)}
-          limpiar={() => { buscar(""); setAplicabilidad("") }}
+          limpiar={() => buscar("")}
         />
         <div className="overflow-x-auto rounded-lg border">
           <Table>
             <TableHeader appearance="soft-gray">
               <TableRow>
                 <TableHead>Motivo</TableHead>
-                <TableHead>Temporal</TableHead>
-                <TableHead>Definitivo</TableHead>
                 <TableHead className="text-right">Acciones</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoading ? (
-                <FilasCargando columnas={4} />
+                <FilasCargando columnas={2} />
               ) : isError ? (
-                <MensajeSinDatos columnas={4} mensaje="No se pudo cargar. Recarga la pantalla." />
+                <MensajeSinDatos columnas={2} mensaje="No se pudo cargar. Recarga la pantalla." />
               ) : !visibles.length ? (
                 <MensajeSinDatos
-                  columnas={4}
+                  columnas={2}
                   mensaje="Aún no hay motivos. Créalos aquí para habilitar el formulario de cambios."
                 />
               ) : (
                 paginacion.content.map((motivo) => (
                   <TableRow key={motivo.idMotivoCambioDocente}>
                     <TableCell className="font-medium">{motivo.nombre}</TableCell>
-                    <TableCell>
-                      <Badge variant={motivo.aplicaTemporal ? "success" : "outline"}>
-                        {motivo.aplicaTemporal ? "Sí" : "No"}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={motivo.aplicaDefinitivo ? "success" : "outline"}>
-                        {motivo.aplicaDefinitivo ? "Sí" : "No"}
-                      </Badge>
-                    </TableCell>
                     <TableCell className="text-right">
                       <AccionesFila
                         puedeActualizar={puedeConfigurar}
@@ -265,41 +244,6 @@ function MotivoDialog({
                   <FieldContent>
                     <Input {...field} />
                     <FieldError errors={[form.formState.errors.nombre]} />
-                  </FieldContent>
-                </Field>
-              )}
-            />
-            <Controller
-              control={form.control}
-              name="aplicaTemporal"
-              render={({ field }) => (
-                <Field>
-                  <FieldContent>
-                    <label className="flex items-center gap-2 text-sm">
-                      <Checkbox
-                        checked={field.value}
-                        onCheckedChange={(checked) => field.onChange(checked === true)}
-                      />
-                      Aplica a cambios temporales
-                    </label>
-                  </FieldContent>
-                </Field>
-              )}
-            />
-            <Controller
-              control={form.control}
-              name="aplicaDefinitivo"
-              render={({ field }) => (
-                <Field>
-                  <FieldContent>
-                    <label className="flex items-center gap-2 text-sm">
-                      <Checkbox
-                        checked={field.value}
-                        onCheckedChange={(checked) => field.onChange(checked === true)}
-                      />
-                      Aplica a cambios definitivos
-                    </label>
-                    <FieldError errors={[form.formState.errors.aplicaDefinitivo]} />
                   </FieldContent>
                 </Field>
               )}

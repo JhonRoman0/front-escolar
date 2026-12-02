@@ -14,9 +14,7 @@ import {
   datosVigencia,
   ESTADO_CAMBIO,
   ETIQUETA_ESTADO_CAMBIO,
-  ETIQUETA_TIPO_CAMBIO,
   VARIANTE_ESTADO_CAMBIO,
-  VARIANTE_TIPO_CAMBIO,
 } from "@/components/academico/cambios-docente-constantes"
 import {
   fechaDetalle,
@@ -77,9 +75,6 @@ export default function CambioDocenteDetalleDialog({ open, onOpenChange, cambio 
         <DialogHeader>
           <div className="flex flex-wrap items-center gap-2 pr-4">
             <DialogTitle>Detalle del cambio de docente</DialogTitle>
-            <Badge variant={VARIANTE_TIPO_CAMBIO}>
-              {ETIQUETA_TIPO_CAMBIO[cambio.tipo]}
-            </Badge>
             <Badge variant={VARIANTE_ESTADO_CAMBIO[cambio.estado]}>
               {ETIQUETA_ESTADO_CAMBIO[cambio.estado]}
             </Badge>
