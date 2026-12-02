@@ -5,7 +5,6 @@ import { useQueryClient, type Query } from "@tanstack/react-query"
 
 import { escucharCambios } from "@/lib/eventos"
 import { esContextoActual, idContextoSesion } from "@/lib/api"
-import { CLAVE_DISPOSITIVOS } from "@/lib/api/auth"
 
 /** Esperar un poco junta varios avisos seguidos (p. ej. la portería) en una sola recarga. */
 const AGRUPAR_MS = 1_500
@@ -69,7 +68,9 @@ export function EscuchaCambios() {
       // (si este dispositivo fue quitado, /auth/me responde 401 y se vuelve al login).
       onCuenta: () => {
         if (!esContextoActual(contexto)) return
-        void queryClient.invalidateQueries({ queryKey: CLAVE_DISPOSITIVOS })
+        // Aviso solo para este usuario (p. ej. un cambio de docente le dio o quitó
+        // secciones): se recarga lo que está en pantalla, incluidos sus dispositivos.
+        void queryClient.invalidateQueries()
         window.dispatchEvent(new Event(EVENTO_REVISAR_CUENTA))
       },
     })
