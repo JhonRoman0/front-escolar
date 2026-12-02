@@ -473,11 +473,6 @@ export const motivoCambioDocenteSchema = z
       .trim()
       .min(1, "El nombre es requerido")
       .max(150),
-    aplicaTemporal: z.boolean(),
-    aplicaDefinitivo: z.boolean(),
-  })
-  .refine((val) => val.aplicaTemporal || val.aplicaDefinitivo, {
-    message: "El motivo debe aplicar al menos a un tipo de cambio",
   })
 export type MotivoCambioDocenteValues = z.infer<typeof motivoCambioDocenteSchema>
 
@@ -509,7 +504,6 @@ export type EstadoSuspension = (typeof ESTADO_SUSPENSION)[keyof typeof ESTADO_SU
 
 export const cambioDocenteSchema = z
   .object({
-    tipo: z.enum([TIPO_CAMBIO_DOCENTE.TEMPORAL, TIPO_CAMBIO_DOCENTE.DEFINITIVO]),
     fechaInicio: fecha,
     fechaFin: z.union([fecha, z.literal("")]).optional(),
     idMotivo: z.number().int().min(1, "Selecciona un motivo"),
@@ -518,18 +512,7 @@ export const cambioDocenteSchema = z
     idDocenteSustituto: z.number().int().min(1, "Selecciona un sustituto"),
   })
   .superRefine((val, ctx) => {
-    if (val.tipo === TIPO_CAMBIO_DOCENTE.DEFINITIVO && val.fechaFin) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["fechaFin"],
-        message: "El cambio definitivo no admite fecha de fin",
-      })
-    }
-    if (
-      val.tipo === TIPO_CAMBIO_DOCENTE.TEMPORAL &&
-      val.fechaFin &&
-      val.fechaFin < val.fechaInicio
-    ) {
+    if (val.fechaFin && val.fechaFin < val.fechaInicio) {
       ctx.addIssue({
         code: "custom",
         path: ["fechaFin"],

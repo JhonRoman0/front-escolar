@@ -40,7 +40,6 @@ import CambioDocenteFormDialog, {
 import {
   ESTADO_CAMBIO,
   ETIQUETA_ESTADO_CAMBIO,
-  ETIQUETA_TIPO_CAMBIO,
   VARIANTE_ESTADO_CAMBIO,
   etiquetaCantidadAsignaciones,
 } from "@/components/academico/cambios-docente-constantes"
@@ -80,11 +79,9 @@ export default function CambiosTab() {
 
   const [pagina, setPagina] = useState(0)
   const [busqueda, buscar] = useState("")
-  const [tipo, setTipo] = useState("")
   const [estado, setEstado] = useState("")
   const tokens = tokensBusqueda(busqueda)
-  const visibles = cambios.filter(cambio => (!tipo || cambio.tipo === tipo)
-    && (!estado || cambio.estado === estado)
+  const visibles = cambios.filter(cambio => (!estado || cambio.estado === estado)
     && coincideBusqueda([cambio.docenteAnterior, cambio.docenteNuevo], tokens))
   const paginacion = paginarFilas(visibles, pagina)
 
@@ -154,11 +151,10 @@ export default function CambiosTab() {
 
         <FiltrosCambiosDocente busqueda={busqueda} onBuscar={buscar} placeholder="Buscar titular o sustituto"
           filtros={[
-            { label: "Tipo", value: tipo, onValueChange: setTipo, options: opcionesFiltro(ETIQUETA_TIPO_CAMBIO) },
             { label: "Estado", value: estado, onValueChange: setEstado, options: opcionesFiltro(ETIQUETA_ESTADO_CAMBIO) },
           ]}
           reiniciarPagina={() => setPagina(0)}
-          limpiar={() => { buscar(""); setTipo(""); setEstado("") }}
+          limpiar={() => { buscar(""); setEstado("") }}
         />
         <div className="overflow-x-auto rounded-lg border">
           <Table>
@@ -190,7 +186,6 @@ export default function CambiosTab() {
                       <TableCell>
                         <div className="font-medium">{cambio.motivo}</div>
                         <div className="text-xs text-muted-foreground">
-                          {ETIQUETA_TIPO_CAMBIO[cambio.tipo]} ·{" "}
                           {etiquetaCantidadAsignaciones(cambio.detalles.length)}
                         </div>
                       </TableCell>

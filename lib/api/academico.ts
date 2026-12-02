@@ -525,7 +525,6 @@ export interface CambioDocenteDetalle {
 }
 
 export interface CambioDocenteRequest {
-  tipo: TipoCambioDocente
   fechaInicio: string
   fechaFin?: string | null
   idMotivo: number
@@ -540,8 +539,6 @@ export interface ResolverIncidenciaRequest {
 
 export interface MotivoCambioDocenteRequest {
   nombre: string
-  aplicaTemporal: boolean
-  aplicaDefinitivo: boolean
 }
 
 export interface MotivoCambioDocenteResponse {
@@ -905,9 +902,8 @@ export const cambiosDocenteApi = {
 // ── Motivos de Cambio de Docente ─────────────────────────────────────────
 
 export const motivosCambioDocenteApi = {
-  async listar(tipo?: TipoCambioDocente): Promise<MotivoCambioDocenteResponse[]> {
-    const query = tipo ? `?tipo=${tipo}` : ""
-    return apiFetch<MotivoCambioDocenteResponse[]>(`/motivos-cambio-docente${query}`)
+  async listar(): Promise<MotivoCambioDocenteResponse[]> {
+    return apiFetch<MotivoCambioDocenteResponse[]>("/motivos-cambio-docente")
   },
   async crear(data: MotivoCambioDocenteRequest): Promise<MotivoCambioDocenteResponse> {
     return apiFetch<MotivoCambioDocenteResponse>("/motivos-cambio-docente", {

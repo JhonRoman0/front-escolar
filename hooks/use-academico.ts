@@ -37,7 +37,6 @@ import {
   type SubcursoRequest,
   type SuspensionRequest,
 } from "@/lib/api/academico"
-import type { TipoCambioDocente } from "@/lib/schemas/academico"
 
 const KEYS = {
   docentes: ["docentes"] as const,
@@ -434,13 +433,10 @@ export function useCancelarCambio() {
   })
 }
 
-export function useMotivosCambioDocente(
-  tipo?: TipoCambioDocente,
-  habilitado = true
-) {
+export function useMotivosCambioDocente(habilitado = true) {
   return useQuery({
-    queryKey: [...KEYS.motivosCambioDocente, tipo ?? null],
-    queryFn: () => motivosCambioDocenteApi.listar(tipo),
+    queryKey: KEYS.motivosCambioDocente,
+    queryFn: () => motivosCambioDocenteApi.listar(),
     enabled: habilitado,
   })
 }
