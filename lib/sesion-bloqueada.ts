@@ -11,6 +11,8 @@ export interface DetalleSesionBloqueada {
   estado?: EstadoVigencia
   fechaInicio?: string | null
   fechaFin?: string | null
+  /** Por qué se cerró la sesión (token obsoleto) o estado del rol no disponible. */
+  motivo?: string | null
 }
 
 let detalle: DetalleSesionBloqueada | null = null

@@ -22,7 +22,7 @@ import {
   setPermisos,
   setPermisosHash,
 } from "@/lib/api"
-import { PermisosActualizadosModal } from "@/components/seguridad/permisos-actualizados-modal"
+import { MOTIVO_CIERRE, SesionCerradaModal, avisoCierre } from "@/components/seguridad/sesion-cerrada-modal"
 import { CambiarContrasenaDialog } from "@/components/cuenta/cambiar-contrasena-dialog"
 import { VigenciaVencidaModal } from "@/components/seguridad/vigencia-vencida-modal"
 import { EVENTO_REVISAR_CUENTA, EVENTO_REVISAR_PERMISOS } from "@/components/escucha-cambios"
@@ -88,6 +88,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [esperandoPanel, setEsperandoPanel] = useState(false)
   const [detalleBloqueo, setDetalleBloqueo] =
     useState<DetalleSesionBloqueada | null>(() => sesionBloqueada())
+  // Sesión cerrada desde fuera (permisos, roles, dispositivo, rol suspendido…): se
+  // muestra el motivo con una cuenta regresiva antes de ir al login.
+  const [cierre, setCierre] = useState<DetalleSesionBloqueada | null>(null)
   const nombreRolActivo = permisos?.nombreRol?.trim()
   const rolActivo =
     permisos?.idRol != null && nombreRolActivo
@@ -125,9 +128,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [esperandoPanel, pathname])
 
-  async function salirPorSesionObsoleta(mensaje: string) {
+  async function salirPorSesionObsoleta() {
     const contexto = idContextoSesion()
-    toast.error(mensaje)
     limpiarSesionBloqueada()
     await authApi.logout().catch(() => {})
     if (!esContextoActual(contexto)) return
@@ -143,11 +145,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelado = false
 
+    // En el login (u otra pantalla pública) no hay nada que avisar: se limpia en silencio.
+    // En el sistema se muestra el aviso; al terminar su cuenta regresiva, logout().
+    function avisarCierre(detalle: DetalleSesionBloqueada) {
+      if (esRutaPublica(window.location.pathname)) {
+        void salirPorSesionObsoleta()
+        return
+      }
+      setCierre(detalle)
+    }
+
     function alBloquear(event: Event) {
       const detalle = (event as CustomEvent<DetalleSesionBloqueada>).detail
       if (!detalle) return
       if (esCodigoSesionObsoleta(detalle.codigo)) {
-        void salirPorSesionObsoleta(detalle.mensaje)
+        avisarCierre(detalle)
         return
       }
       setDetalleBloqueo(detalle)
@@ -190,7 +202,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (error instanceof ApiError && error.status === 403 && esCodigoBloqueoSesion(error.body?.codigo)) {
           const codigo = String(error.body?.codigo)
           if (esCodigoSesionObsoleta(codigo)) {
-            await salirPorSesionObsoleta(error.message)
+            avisarCierre({
+              codigo,
+              mensaje: error.message,
+              motivo: typeof error.body?.motivo === "string" ? error.body.motivo : null,
+            })
             return
           }
           marcarSesionBloqueada({
@@ -217,7 +233,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
-    if (vigenciaInvalida || cargando) return
+    if (vigenciaInvalida || cargando || cierre) return
 
     const enLogin = pathname === RUTA_LOGIN
     const enPublica = esRutaPublica(pathname)
@@ -230,13 +246,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (usuario && enLogin) {
       router.replace(PANEL_CONTROL.url)
     }
-  }, [usuario, cargando, pathname, router, vigenciaInvalida])
+  }, [usuario, cargando, pathname, router, vigenciaInvalida, cierre])
 
   // Detecta cambios de permisos en la sesión activa: consulta los permisos
   // actuales (recalculados en vivo en el backend) y los compara con el snapshot
   // guardado al iniciar sesión. Si difieren, fuerza el cierre de sesión.
   useEffect(() => {
-    if (cargando || vigenciaInvalida || !usuario || permisosCambiados || cambiandoRol) return
+    if (cargando || vigenciaInvalida || !usuario || permisosCambiados || cambiandoRol || cierre) return
     let cancelado = false
     const contexto = idContextoSesion()
 
@@ -246,10 +262,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (cancelado || !esContextoActual(contexto)) return
         const base = getPermisosHash()
         const guardados = getPermisos<PermisosRolResponse>()
-        const mismoRolActivo =
-          !guardados ||
-          (guardados.idRol === actuales.idRol &&
-            guardados.nombreRol === actuales.nombreRol)
+        // Solo cuenta el rol: renombrarlo no cambia lo que puede hacer (se actualiza en revisarCuenta).
+        const mismoRolActivo = !guardados || guardados.idRol === actuales.idRol
         if (
           (base && canonizarPermisos(actuales) !== base) ||
           !mismoRolActivo
@@ -279,7 +293,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("focus", verificarPermisos)
       window.removeEventListener(EVENTO_REVISAR_PERMISOS, verificarPermisos)
     }
-  }, [usuario, cargando, permisosCambiados, vigenciaInvalida, cambiandoRol])
+  }, [usuario, cargando, permisosCambiados, vigenciaInvalida, cambiandoRol, cierre])
 
   // Datos de la cuenta en vivo: ante un aviso se vuelven a pedir. Sin skipLogout:
   // si la sesión ya no vale (p. ej. se quitó este dispositivo), apiFetch lleva al login.
@@ -295,14 +309,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUsuario((previo) =>
           previo && JSON.stringify(previo) === JSON.stringify(actual) ? previo : actual
         )
-        // Cambio de docente: cambia su vínculo (qué secciones ve), no sus permisos.
+        // Cambian sus secciones o hijos (vínculo) o el nombre de su rol, no sus permisos.
         // Se actualiza en silencio; si cambiaron los permisos, decide verificarPermisos.
         const guardados = getPermisos<PermisosRolResponse>()
         if (
           guardados &&
           guardados.idRol === permisosActuales.idRol &&
           canonizarPermisos(guardados) === canonizarPermisos(permisosActuales) &&
-          guardados.vinculo !== permisosActuales.vinculo
+          (guardados.vinculo !== permisosActuales.vinculo ||
+            guardados.nombreRol !== permisosActuales.nombreRol)
         ) {
           setPermisos(permisosActuales)
           setPermisosState(permisosActuales)
@@ -445,6 +460,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setEsperandoPanel(false)
     limpiarSesionBloqueada()
     setDetalleBloqueo(null)
+    setCierre(null)
     void authApi.logout().catch(() => {})
     cerrarSesionLocal()
     setUsuario(null)
@@ -472,13 +488,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         : MENSAJE_NO_DISPONIBLE,
       estado: estadoDeclarado,
     }
+    // Vigencia vencida o no iniciada: aviso con cuenta regresiva. Cuenta inactiva o
+    // no disponible: el aviso de siempre, que espera a que el usuario cierre sesión.
+    const porVigencia =
+      detalleModal.codigo === CODIGOS_VIGENCIA.VENCIDA ||
+      detalleModal.codigo === CODIGOS_VIGENCIA.NO_INICIADA
     return (
       <AuthContext.Provider value={{ usuario, permisos, rolActivo, esAdmin, cargando, permisosCambiados, login, verificarDosFactor, seleccionarRol, cambiarRol, cambiandoRol, logout }}>
-        <VigenciaVencidaModal
-          detalle={detalleModal}
-          usuario={usuario}
-          onCerrarSesion={logout}
-        />
+        {porVigencia ? (
+          <SesionCerradaModal aviso={avisoCierre(detalleModal, usuario)} onCerrarSesion={logout} />
+        ) : (
+          <VigenciaVencidaModal
+            detalle={detalleModal}
+            usuario={usuario}
+            onCerrarSesion={logout}
+          />
+        )}
+      </AuthContext.Provider>
+    )
+  }
+
+  // Cierre por permisos u otro motivo; también si la comparación de permisos detecta un cambio.
+  const avisoDeCierre = cierre
+    ? avisoCierre(cierre, usuario)
+    : usuario && permisosCambiados
+      ? avisoCierre({ codigo: CODIGOS_VIGENCIA.TOKEN_OBSOLETO, mensaje: "", motivo: MOTIVO_CIERRE.PERMISOS }, usuario)
+      : null
+  // Al recargar con la sesión ya cerrada no hay usuario: solo se muestra el aviso.
+  if (avisoDeCierre && !usuario) {
+    return (
+      <AuthContext.Provider value={{ usuario, permisos, rolActivo, esAdmin, cargando, permisosCambiados, login, verificarDosFactor, seleccionarRol, cambiarRol, cambiandoRol, logout }}>
+        <SesionCerradaModal aviso={avisoDeCierre} onCerrarSesion={logout} />
       </AuthContext.Provider>
     )
   }
@@ -513,12 +553,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           onCerrarSesion={logout}
         />
       )}
-      {usuario && (
-        <PermisosActualizadosModal
-          abierto={permisosCambiados}
-          onCerrarSesion={logout}
-        />
-      )}
+      {avisoDeCierre && <SesionCerradaModal aviso={avisoDeCierre} onCerrarSesion={logout} />}
     </AuthContext.Provider>
   )
 }

@@ -136,6 +136,18 @@ export const rolesPermisoApi = {
   async eliminar(id: number): Promise<void> {
     return apiFetch<void>(`/roles-permiso/${id}`, { method: "DELETE" })
   },
+  /** Guarda de una vez todos los permisos del rol: lo que no se envía se le quita. */
+  async guardarDelRol(idRol: number, permisos: PermisoDelRolRequest[]): Promise<{ cambios: number }> {
+    return apiFetch<{ cambios: number }>(`/roles-permiso/rol/${idRol}`, {
+      method: "PUT",
+      body: JSON.stringify({ permisos }),
+    })
+  },
+}
+
+export interface PermisoDelRolRequest {
+  idPermiso: number
+  acciones: string[]
 }
 
 // ── Usuarios ─────────────────────────────────────────────────────────────

@@ -2,6 +2,7 @@ import {
   keepPreviousData,
   useMutation,
   useQuery,
+  useQueryClient,
 } from "@tanstack/react-query"
 
 import {
@@ -10,6 +11,7 @@ import {
   rolesApi,
   rolesPermisoApi,
   usuariosApi,
+  type PermisoDelRolRequest,
   type RolPermisoRequest,
   type RolRequest,
   type UsuarioRequest,
@@ -186,6 +188,20 @@ export function useActualizarRolPermiso() {
       data: RolPermisoRequest
     }) => rolesPermisoApi.actualizar(id, data),
     onSuccess: invalidar,
+  })
+}
+
+/** Guarda todos los permisos del rol y espera la recarga, para no mostrar un instante el estado viejo. */
+export function useGuardarPermisosDelRol() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ idRol, permisos }: { idRol: number; permisos: PermisoDelRolRequest[] }) =>
+      rolesPermisoApi.guardarDelRol(idRol, permisos),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: KEYS.rolesPermiso }),
+        queryClient.invalidateQueries({ queryKey: KEYS.roles }),
+      ]),
   })
 }
 
