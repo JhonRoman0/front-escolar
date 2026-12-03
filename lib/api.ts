@@ -254,6 +254,7 @@ export async function apiFetch<T>(
         estado: codigoVigenciaAEstado(codigo),
         fechaInicio: typeof body?.fechaInicio === "string" ? body.fechaInicio : null,
         fechaFin: typeof body?.fechaFin === "string" ? body.fechaFin : null,
+        motivo: typeof body?.motivo === "string" ? body.motivo : null,
       })
     }
     throw new ApiError(message, response.status, body)
