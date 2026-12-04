@@ -11,7 +11,9 @@ import {
   CornerDownRight,
   FileCheck,
   FileSpreadsheet,
+  Pencil,
   Settings,
+  Trash2,
   Plus,
   RotateCcw,
   Upload,
@@ -21,6 +23,7 @@ import { Controller, useForm, useWatch } from "react-hook-form"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Card, CardContent } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -65,7 +68,6 @@ import { BuscadorTabla } from "@/components/shared/buscador-tabla"
 import { FilterSelect } from "@/components/shared/filter-select"
 import { HeaderSeccion } from "@/components/shared/header-seccion"
 import {
-  AccionesFila,
   CampoAcceso,
   FilasCargando,
   MensajeSinDatos,
@@ -373,7 +375,30 @@ export function CursosTab() {
                           <EstadoBadge accesoId={curso.accesoId} />
                         </TableCell>
                         <TableCell className="text-center">
-                          <div className="flex justify-center gap-2">{puedeActualizar && configurable && <Button variant="outline" size="icon-sm" disabled={!esArea} title={esArea ? "Configurar subcursos" : "No aplica a transversales"} aria-label={"Configurar subcursos de " + curso.nombre} onClick={() => setConfigurandoId(curso.idCurso)}><Settings /></Button>}</div>
+                          <div className="flex justify-center gap-2">
+                            {puedeActualizar && configurable && (
+                              <Tooltip>
+                                <TooltipTrigger
+                                  render={
+                                    <Button
+                                      variant="outline"
+                                      size="icon-sm"
+                                      disabled={!esArea}
+                                      focusableWhenDisabled
+                                      className="disabled:pointer-events-auto"
+                                      aria-label={`Configurar subcursos de ${curso.nombre}`}
+                                      onClick={() => setConfigurandoId(curso.idCurso)}
+                                    />
+                                  }
+                                >
+                                  <Settings />
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                  {esArea ? "Configurar subcursos" : "No aplica a transversales"}
+                                </TooltipContent>
+                              </Tooltip>
+                            )}
+                          </div>
                         </TableCell>
                       </TableRow>
                       {expandido && (
@@ -475,6 +500,7 @@ function FilasSubcursos({
   /** Sin subcurso abre el diálogo para crear uno. */
   onAbrir: (subcurso: CursoResponse | null) => void
 }) {
+  const [subcursoPorEliminar, setSubcursoPorEliminar] = useState<number | null>(null)
   const { data: competencias = [] } = useCompetencias(area.idCurso)
   const codigoPorId = new Map(competencias.map((c) => [c.idCompetencia, c.codigo]))
 
@@ -511,16 +537,54 @@ function FilasSubcursos({
             <EstadoBadge accesoId={subcurso.accesoId} />
           </TableCell>
           <TableCell className="text-center">
-            <AccionesFila
-              className="justify-center"
-              puedeActualizar={puedeActualizar && configurable}
-              puedeEliminar={puedeEliminar && configurable}
-              onEditar={() => onAbrir(subcurso)}
-              onEliminar={() => onEliminar(subcurso)}
-              tituloEliminar={`Eliminar ${subcurso.nombre}`}
-              descripcionEliminar={`Se eliminará el subcurso "${subcurso.nombre}" de ${area.nombre}.`}
-              ariaEditar={`Editar ${subcurso.nombre}`}
-            />
+            <div className="flex justify-center gap-2">
+              {puedeActualizar && configurable && (
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <Button
+                        variant="outline"
+                        size="icon-sm"
+                        aria-label={`Editar ${subcurso.nombre}`}
+                        onClick={() => onAbrir(subcurso)}
+                      />
+                    }
+                  >
+                    <Pencil />
+                  </TooltipTrigger>
+                  <TooltipContent>Editar curso</TooltipContent>
+                </Tooltip>
+              )}
+              {puedeEliminar && configurable && (
+                <>
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <Button
+                          variant="outline"
+                          size="icon-sm"
+                          aria-label={`Eliminar subcurso ${subcurso.nombre}`}
+                          aria-haspopup="dialog"
+                          onClick={() => setSubcursoPorEliminar(subcurso.idCurso)}
+                        />
+                      }
+                    >
+                      <Trash2 className="text-destructive" />
+                    </TooltipTrigger>
+                    <TooltipContent>Eliminar curso</TooltipContent>
+                  </Tooltip>
+                  <ConfirmarEliminar
+                    open={subcursoPorEliminar === subcurso.idCurso}
+                    onOpenChange={(open) => {
+                      if (!open) setSubcursoPorEliminar(null)
+                    }}
+                    titulo={`Eliminar ${subcurso.nombre}`}
+                    descripcion={`Se eliminará el subcurso "${subcurso.nombre}" de ${area.nombre}.`}
+                    onConfirm={() => onEliminar(subcurso)}
+                  />
+                </>
+              )}
+            </div>
           </TableCell>
         </TableRow>
       ))}

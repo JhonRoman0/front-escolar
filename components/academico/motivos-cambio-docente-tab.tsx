@@ -141,6 +141,8 @@ export default function MotivosCambioDocenteTab({
                           setDialogOpen(true)
                         }}
                         onEliminar={() => handleEliminar(motivo)}
+                        tooltipEditar="Editar motivo"
+                        tooltipEliminar="Eliminar motivo"
                         tituloEliminar="Eliminar motivo"
                         descripcionEliminar={`Se dejará de ofrecer "${motivo.nombre}" en los cambios.`}
                         ariaEditar={`Editar ${motivo.nombre}`}

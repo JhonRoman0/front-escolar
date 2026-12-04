@@ -9,6 +9,7 @@ import { Eye } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Card, CardContent } from "@/components/ui/card"
 import {
   Table,
@@ -175,15 +176,19 @@ export default function CambiosDocenteTab() {
                     </TableCell>
                     <TableCell>
                       <div className="flex justify-end gap-2">
-                        <Button
-                          variant="outline"
-                          size="icon-sm"
-                          title="Ver detalle"
-                          aria-label={`Ver detalle del registro de ${fila.docenteAnterior}`}
-                          onClick={() => verDetalle(fila)}
-                        >
-                          <Eye />
-                        </Button>
+                        <Tooltip>
+                          <TooltipTrigger render={
+                            <Button
+                              variant="outline"
+                              size="icon-sm"
+                              aria-label={`Ver detalle del registro de ${fila.docenteAnterior}`}
+                              onClick={() => verDetalle(fila)}
+                            />
+                          }>
+                            <Eye />
+                          </TooltipTrigger>
+                          <TooltipContent>Ver detalle</TooltipContent>
+                        </Tooltip>
                       </div>
                     </TableCell>
                   </TableRow>

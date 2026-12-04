@@ -150,7 +150,7 @@ export function JustificacionesTab() {
                     <EstadoBadge accesoId={j.accesoId} />
                   </TableCell>
                   <TableCell className="text-right">
-                    <AccionesFila
+                    <AccionesFila tooltipEditar="Editar motivo de justificación" tooltipEliminar="Eliminar motivo de justificación"
                       puedeActualizar={puedeActualizar}
                       puedeEliminar={puedeEliminar}
                       onEditar={() => {

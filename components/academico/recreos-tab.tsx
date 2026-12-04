@@ -231,6 +231,7 @@ export default function RecreosTab() {
                     <TableCell className="text-center">
                       {editable && puedeEliminar && idAnio && (
                         <ConfirmarEliminar
+                          tooltip="Eliminar recreos"
                           titulo={`Quitar los recreos de ${g.grado}`}
                           descripcion={`Se eliminarán todos los recreos de ${g.grado} en el turno ${g.turno}.`}
                           onConfirm={async () => {
@@ -800,6 +801,7 @@ function EditarRecreoDialog({
             {puedeEliminar ? (
               <ConfirmarEliminar
                 forceOverlay
+                tooltip="Eliminar recreo"
                 titulo="Eliminar recreo"
                 descripcion={`Se eliminará el recreo de ${recreo.grado} de ${rango(recreo)}.`}
                 icono={<Trash2 className="text-destructive" />}

@@ -30,6 +30,7 @@ export default function AppSidebar({ ...props }: React.ComponentProps<typeof Sid
   const userData = {
     name: `${usuario.nombre} ${usuario.apellidoPat}`.trim(),
     role: rolActivo?.nombreRol ?? "Usuario",
+    avatar: usuario.urlFoto ?? undefined,
   }
 
   return (

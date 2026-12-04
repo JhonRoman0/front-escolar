@@ -145,7 +145,7 @@ export function FeriadosTab() {
                     <EstadoBadge accesoId={f.accesoId} />
                   </TableCell>
                   <TableCell className="text-right">
-                    <AccionesFila
+                    <AccionesFila tooltipEditar="Editar día feriado" tooltipEliminar="Eliminar día feriado"
                       puedeActualizar={puedeActualizar}
                       puedeEliminar={puedeEliminar}
                       onEditar={() => {

@@ -190,7 +190,7 @@ export default function RolesTab() {
                               }}
                             >
                               <Pencil />
-                              Editar
+                              Editar rol
                             </DropdownMenuItem>
                           )}
                           {puedeEliminar && (
@@ -199,7 +199,7 @@ export default function RolesTab() {
                               onClick={() => setRolAEliminar(rol)}
                             >
                               <Trash2 />
-                              Eliminar
+                              Eliminar rol
                             </DropdownMenuItem>
                           )}
                         </DropdownMenuContent>

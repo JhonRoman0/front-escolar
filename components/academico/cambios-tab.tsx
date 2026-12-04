@@ -220,70 +220,94 @@ export default function CambiosTab() {
                       <TableCell>
                         <div className="flex justify-end gap-2">
                           {puedeLeer && (
-                            <Button
-                              variant="outline"
-                              size="icon-sm"
-                              title="Ver detalle"
-                              aria-label={`Ver detalle del cambio de ${cambio.docenteAnterior}`}
-                              onClick={() => setDetalle(cambio)}
-                            >
-                              <Eye />
-                            </Button>
+                            <Tooltip>
+                              <TooltipTrigger render={
+                                <Button
+                                  variant="outline"
+                                  size="icon-sm"
+                                  aria-label={`Ver detalle del cambio de ${cambio.docenteAnterior}`}
+                                  onClick={() => setDetalle(cambio)}
+                                />
+                              }>
+                                <Eye />
+                              </TooltipTrigger>
+                              <TooltipContent>Ver detalle</TooltipContent>
+                            </Tooltip>
                           )}
                           {puedeActualizar && (esProgramado || esVigente) && (
-                            <Button
-                              variant="outline"
-                              size="icon-sm"
-                              title="Editar"
-                              aria-label={`Editar cambio de ${cambio.docenteAnterior}`}
-                              onClick={() => abrirFormulario(cambio.estado === ESTADO_CAMBIO.VIGENTE ? "editar-vigente" : "editar-programado", cambio)}
-                            >
-                              <Pencil />
-                            </Button>
+                            <Tooltip>
+                              <TooltipTrigger render={
+                                <Button
+                                  variant="outline"
+                                  size="icon-sm"
+                                  aria-label={`Editar cambio de ${cambio.docenteAnterior}`}
+                                  onClick={() => abrirFormulario(cambio.estado === ESTADO_CAMBIO.VIGENTE ? "editar-vigente" : "editar-programado", cambio)}
+                                />
+                              }>
+                                <Pencil />
+                              </TooltipTrigger>
+                              <TooltipContent>Editar</TooltipContent>
+                            </Tooltip>
                           )}
                           {puedeActualizar && esProgramado && (
-                            <Button
-                              variant="outline"
-                              size="icon-sm"
-                              title="Anular"
-                              aria-label={`Anular cambio programado de ${cambio.docenteAnterior}`}
-                              onClick={() => abrirAccion(cambio, "cancelar")}
-                            >
-                              <Ban />
-                            </Button>
+                            <Tooltip>
+                              <TooltipTrigger render={
+                                <Button
+                                  variant="outline"
+                                  size="icon-sm"
+                                  aria-label={`Anular cambio programado de ${cambio.docenteAnterior}`}
+                                  onClick={() => abrirAccion(cambio, "cancelar")}
+                                />
+                              }>
+                                <Ban />
+                              </TooltipTrigger>
+                              <TooltipContent>Anular</TooltipContent>
+                            </Tooltip>
                           )}
                           {puedeActualizar && esVigente && !conIncidencia && (
-                            <Button
-                              variant="outline"
-                              size="icon-sm"
-                              title="Devolver docente"
-                              aria-label={`Devolver docente del cambio de ${cambio.docenteAnterior}`}
-                              onClick={() => void handleFinalizar(cambio.idCambio)}
-                            >
-                              <Check />
-                            </Button>
+                            <Tooltip>
+                              <TooltipTrigger render={
+                                <Button
+                                  variant="outline"
+                                  size="icon-sm"
+                                  aria-label={`Devolver docente del cambio de ${cambio.docenteAnterior}`}
+                                  onClick={() => void handleFinalizar(cambio.idCambio)}
+                                />
+                              }>
+                                <Check />
+                              </TooltipTrigger>
+                              <TooltipContent>Devolver docente</TooltipContent>
+                            </Tooltip>
                           )}
                           {puedeActualizar && esVigente && conIncidencia && (
-                            <Button
-                              variant="outline"
-                              size="icon-sm"
-                              title="Ver incidencia"
-                              aria-label={`Ver incidencia del cambio de ${cambio.docenteAnterior}`}
-                              onClick={() => abrirAccion(cambio, "observacion")}
-                            >
-                              <MessageSquareText />
-                            </Button>
+                            <Tooltip>
+                              <TooltipTrigger render={
+                                <Button
+                                  variant="outline"
+                                  size="icon-sm"
+                                  aria-label={`Ver incidencia del cambio de ${cambio.docenteAnterior}`}
+                                  onClick={() => abrirAccion(cambio, "observacion")}
+                                />
+                              }>
+                                <MessageSquareText />
+                              </TooltipTrigger>
+                              <TooltipContent>Ver incidencia</TooltipContent>
+                            </Tooltip>
                           )}
                           {puedeActualizar && esVigente && conIncidencia && (
-                            <Button
-                              variant="outline"
-                              size="icon-sm"
-                              title="Reanudar devolución"
-                              aria-label={`Reanudar devolución del cambio de ${cambio.docenteAnterior}`}
-                              onClick={() => void handleFinalizar(cambio.idCambio, true)}
-                            >
-                              <RotateCcw />
-                            </Button>
+                            <Tooltip>
+                              <TooltipTrigger render={
+                                <Button
+                                  variant="outline"
+                                  size="icon-sm"
+                                  aria-label={`Reanudar devolución del cambio de ${cambio.docenteAnterior}`}
+                                  onClick={() => void handleFinalizar(cambio.idCambio, true)}
+                                />
+                              }>
+                                <RotateCcw />
+                              </TooltipTrigger>
+                              <TooltipContent>Reanudar devolución</TooltipContent>
+                            </Tooltip>
                           )}
                         </div>
                       </TableCell>

@@ -253,69 +253,72 @@ export default function EvaluacionesTab() {
                         {/* Las acciones no despliegan la fila. */}
                         <div className="flex justify-center gap-2" onClick={(ev) => ev.stopPropagation()}>
                           {puedeVerResumen && (
-                            <Button
-                              variant="outline"
-                              size="icon-sm"
-                              aria-label={`Resumen de ${e.nombre}`}
-                              title="Ver resumen"
-                              onClick={() => setIdResumen(e.idEvaluacion)}
-                            >
-                              <Eye />
-                            </Button>
+                            <Tooltip>
+                              <TooltipTrigger render={<Button variant="outline" size="icon-sm" aria-label={`Resumen de ${e.nombre}`} onClick={() => setIdResumen(e.idEvaluacion)} />}>
+                                <Eye />
+                              </TooltipTrigger>
+                              <TooltipContent>Ver resumen</TooltipContent>
+                            </Tooltip>
                           )}
                           {puedeExportar && (
-                            <Button
-                              variant="outline"
-                              size="icon-sm"
-                              aria-label={`Exportar ${e.nombre} en PDF`}
-                              title={idExportando === e.idEvaluacion ? "Generando PDF…" : "Exportar PDF"}
-                              disabled={idExportando === e.idEvaluacion}
-                              onClick={(ev) => {
-                                ev.stopPropagation()
-                                void handleExportar(e)
-                              }}
-                            >
-                              <FileDown />
-                            </Button>
+                            <Tooltip>
+                              <TooltipTrigger render={
+                                <Button
+                                  variant="outline"
+                                  size="icon-sm"
+                                  aria-label={`Exportar ${e.nombre} en PDF`}
+                                  disabled={idExportando === e.idEvaluacion}
+                                  focusableWhenDisabled
+                                  className="aria-disabled:opacity-50 aria-disabled:active:translate-y-0 aria-disabled:hover:bg-background aria-disabled:hover:text-inherit dark:aria-disabled:hover:bg-input/30"
+                                  onClick={(ev) => {
+                                    ev.stopPropagation()
+                                    void handleExportar(e)
+                                  }}
+                                />
+                              }>
+                                <FileDown />
+                              </TooltipTrigger>
+                              <TooltipContent>{idExportando === e.idEvaluacion ? "Generando PDF…" : "Exportar PDF"}</TooltipContent>
+                            </Tooltip>
                           )}
-                          <Button
-                            variant="outline"
-                            size="icon-sm"
-                            aria-label={`Notas de ${e.nombre}`}
-                            title={
-                              puedeCrear && e.editable && e.alumnosConNotaFinal < e.totalAlumnos
+                          <Tooltip>
+                            <TooltipTrigger render={<Button variant="outline" size="icon-sm" aria-label={`Notas de ${e.nombre}`} onClick={() => setIdCalificando(e.idEvaluacion)} />}>
+                              <ClipboardPen />
+                            </TooltipTrigger>
+                            <TooltipContent>
+                              {puedeCrear && e.editable && e.alumnosConNotaFinal < e.totalAlumnos
                                 ? "Registrar notas"
                                 : e.alumnosConNotaFinal > 0 && e.alumnosConNotaFinal >= e.totalAlumnos
                                   ? "Ver notas (todos ya tienen nota final)"
-                                  : "Ver notas"
-                            }
-                            onClick={() => setIdCalificando(e.idEvaluacion)}
-                          >
-                            <ClipboardPen />
-                          </Button>
+                                  : "Ver notas"}
+                            </TooltipContent>
+                          </Tooltip>
                           {puedeEditar && e.editable && (
-                            // Con alguna nota (también una usada de otra sección) ya no se edita.
-                            <span title={e.tieneNotasRegistradas ? "Ya tiene notas registradas: no se puede editar" : "Editar"}>
-                              <Button
-                                variant="outline"
-                                size="icon-sm"
-                                aria-label={`Editar ${e.nombre}`}
-                                disabled={e.tieneNotasRegistradas}
-                                onClick={() => setFormulario({ evaluacion: e })}
-                              >
+                            <Tooltip>
+                              <TooltipTrigger render={
+                                <Button
+                                  variant="outline"
+                                  size="icon-sm"
+                                  aria-label={`Editar ${e.nombre}`}
+                                  disabled={e.tieneNotasRegistradas}
+                                  focusableWhenDisabled
+                                  className="aria-disabled:opacity-50 aria-disabled:active:translate-y-0 aria-disabled:hover:bg-background aria-disabled:hover:text-inherit dark:aria-disabled:hover:bg-input/30"
+                                  onClick={() => setFormulario({ evaluacion: e })}
+                                />
+                              }>
                                 <Pencil />
-                              </Button>
-                            </span>
+                              </TooltipTrigger>
+                              <TooltipContent>{e.tieneNotasRegistradas ? "Ya tiene notas registradas: no se puede editar" : "Editar"}</TooltipContent>
+                            </Tooltip>
                           )}
                           {puedeEliminar && e.editable && (
-                            <span title={e.tieneNotasRegistradas ? "Tiene notas registradas: no se puede eliminar" : undefined}>
-                              <ConfirmarEliminar
-                                titulo="Eliminar evaluación"
-                                descripcion={`Se eliminará "${e.nombre}".`}
-                                disabled={e.tieneNotasRegistradas}
-                                onConfirm={() => handleEliminar(e)}
-                              />
-                            </span>
+                            <ConfirmarEliminar
+                              tooltip={e.tieneNotasRegistradas ? "Tiene notas registradas: no se puede eliminar" : "Eliminar"}
+                              titulo="Eliminar evaluación"
+                              descripcion={`Se eliminará "${e.nombre}".`}
+                              disabled={e.tieneNotasRegistradas}
+                              onConfirm={() => handleEliminar(e)}
+                            />
                           )}
                         </div>
                       </TableCell>

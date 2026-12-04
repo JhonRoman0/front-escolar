@@ -7,6 +7,7 @@ import { Lock, LockOpen, FileDown, Pencil, Plus, RotateCcw, ShieldCheck } from "
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Card, CardContent } from "@/components/ui/card"
 import {
   Table,
@@ -381,21 +382,27 @@ export default function UsuariosTab() {
                           </Button>
                         )}
                         {puedeActualizar && gestionable && (
-                          <Button
-                            variant="outline"
-                            size="icon-sm"
-                            aria-label={`Editar ${nombreCompleto}`}
-                            onClick={() => {
-                              setEditando(usuario)
-                              setDialogSeq((s) => s + 1)
-                              setDialogOpen(true)
-                            }}
-                          >
-                            <Pencil />
-                          </Button>
+                          <Tooltip>
+                            <TooltipTrigger render={
+                              <Button
+                                variant="outline"
+                                size="icon-sm"
+                                aria-label={`Editar ${nombreCompleto}`}
+                                onClick={() => {
+                                  setEditando(usuario)
+                                  setDialogSeq((s) => s + 1)
+                                  setDialogOpen(true)
+                                }}
+                              />
+                            }>
+                              <Pencil />
+                            </TooltipTrigger>
+                            <TooltipContent>Editar usuario</TooltipContent>
+                          </Tooltip>
                         )}
                         {puedeEliminar && gestionable && (
                           <ConfirmarEliminar
+                            tooltip="Eliminar usuario"
                             titulo="Eliminar usuario"
                             descripcion={`¿Estás seguro de eliminar a "${nombreCompleto}"? Perderá el acceso al sistema.`}
                             onConfirm={() => handleEliminar(usuario)}

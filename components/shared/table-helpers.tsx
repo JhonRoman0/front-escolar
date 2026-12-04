@@ -3,6 +3,7 @@
 import { Pencil } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import {
   Select,
   SelectContent,
@@ -118,6 +119,8 @@ export function AccionesFila({
   tituloEliminar,
   descripcionEliminar,
   ariaEditar,
+  tooltipEditar,
+  tooltipEliminar,
   className,
 }: {
   puedeActualizar: boolean
@@ -129,25 +132,29 @@ export function AccionesFila({
   tituloEliminar?: string
   descripcionEliminar?: string
   ariaEditar: string
+  tooltipEditar?: string
+  tooltipEliminar?: string
   className?: string
 }) {
+  const botonEditar = (
+    <Button variant="outline" size="icon-sm" aria-label={ariaEditar} onClick={onEditar}>
+      <Pencil />
+    </Button>
+  )
   return (
     <div className={cn("flex justify-end gap-2", className)}>
-      {puedeActualizar && (
-        <Button
-          variant="outline"
-          size="icon-sm"
-          aria-label={ariaEditar}
-          onClick={onEditar}
-        >
-          <Pencil />
-        </Button>
-      )}
+      {puedeActualizar && (tooltipEditar ? (
+        <Tooltip>
+          <TooltipTrigger render={botonEditar} />
+          <TooltipContent>{tooltipEditar}</TooltipContent>
+        </Tooltip>
+      ) : botonEditar)}
       {puedeEliminar && onEliminar && (
         <ConfirmarEliminar
           titulo={tituloEliminar ?? ""}
           descripcion={descripcionEliminar ?? ""}
           onConfirm={onEliminar}
+          tooltip={tooltipEliminar}
         />
       )}
     </div>

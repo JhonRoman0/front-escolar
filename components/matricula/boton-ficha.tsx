@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { FileText, Loader2 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 
 import { descargarFicha } from "@/lib/reportes/generar-ficha"
 
@@ -32,16 +33,25 @@ export function BotonFicha({
     }
   }
 
-  return (
+  const boton = (
     <Button
       variant={conTexto ? "brand" : "outline"}
       size={conTexto ? "default" : "icon-sm"}
-      aria-label={`Ficha de matrícula de ${alumno}`}
+      aria-label={`Descargar ficha de matrícula de ${alumno}`}
       disabled={generando}
       onClick={handleDescargar}
     >
       <Icono className={generando ? "animate-spin" : undefined} data-icon={conTexto ? "inline-start" : undefined} />
       {conTexto && "Descargar ficha"}
     </Button>
+  )
+
+  if (conTexto) return boton
+
+  return (
+    <Tooltip>
+      <TooltipTrigger render={boton} />
+      <TooltipContent>Descargar ficha de matrícula</TooltipContent>
+    </Tooltip>
   )
 }
