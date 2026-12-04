@@ -425,7 +425,7 @@ function AulasTab() {
                       <EstadoBadge accesoId={aula.accesoId} />
                     </TableCell>
                     <TableCell className="text-center">
-                      <AccionesFila
+                      <AccionesFila tooltipEditar="Editar aula" tooltipEliminar="Eliminar aula"
                         className="justify-center"
                         puedeActualizar={puedeActualizar}
                         puedeEliminar={puedeEliminar}
@@ -850,7 +850,7 @@ function AniosTab() {
                   <TableCell className="text-center text-xs">{anio.fechaInicio || "—"}</TableCell>
                   <TableCell className="text-center text-xs">{anio.fechaFin || "—"}</TableCell>
                   <TableCell className="text-center"><AnioBadge estado={anio.estado} /></TableCell>
-                  <TableCell className="text-center"><AccionesFila className="justify-center" puedeActualizar={puedeActualizar && anio.estado !== ESTADO_ANIO.CERRADO} puedeEliminar={puedeEliminar} onEditar={() => { setEditando(anio); setDialogOpen(true) }} onEliminar={() => handleEliminar(anio)} tituloEliminar="Eliminar año escolar" descripcionEliminar={`¿Seguro que quieres eliminar el año ${anio.anio}?`} ariaEditar={`Editar año ${anio.anio}`} /></TableCell>
+                  <TableCell className="text-center"><AccionesFila tooltipEditar="Editar año escolar" tooltipEliminar="Eliminar año escolar" className="justify-center" puedeActualizar={puedeActualizar && anio.estado !== ESTADO_ANIO.CERRADO} puedeEliminar={puedeEliminar} onEditar={() => { setEditando(anio); setDialogOpen(true) }} onEliminar={() => handleEliminar(anio)} tituloEliminar="Eliminar año escolar" descripcionEliminar={`¿Seguro que quieres eliminar el año ${anio.anio}?`} ariaEditar={`Editar año ${anio.anio}`} /></TableCell>
                 </TableRow>
               ))}
             </TableBody>

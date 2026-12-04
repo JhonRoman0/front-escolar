@@ -14,6 +14,7 @@ import * as z from "zod"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Card, CardContent } from "@/components/ui/card"
 import {
   Dialog,
@@ -221,49 +222,65 @@ export default function SuspensionesTab() {
                       <TableCell>
                         <div className="flex justify-end gap-2">
                           {puedeLeer && (
-                            <Button
-                              variant="outline"
-                              size="icon-sm"
-                              title="Ver detalle"
-                              aria-label={`Ver detalle de la suspensión de ${suspension.docente}`}
-                              onClick={() => setDetalle(suspension)}
-                            >
-                              <Eye />
-                            </Button>
+                            <Tooltip>
+                              <TooltipTrigger render={
+                                <Button
+                                  variant="outline"
+                                  size="icon-sm"
+                                  aria-label={`Ver detalle de la suspensión de ${suspension.docente}`}
+                                  onClick={() => setDetalle(suspension)}
+                                />
+                              }>
+                                <Eye />
+                              </TooltipTrigger>
+                              <TooltipContent>Ver detalle</TooltipContent>
+                            </Tooltip>
                           )}
                           {puedeActualizar && puedeEditar && (programada || vigente) && (
-                            <Button
-                              variant="outline"
-                              size="icon-sm"
-                              title="Editar"
-                              aria-label={`Editar suspensión de ${suspension.docente}`}
-                              onClick={() => setFormulario({ suspension })}
-                            >
-                              <Pencil />
-                            </Button>
+                            <Tooltip>
+                              <TooltipTrigger render={
+                                <Button
+                                  variant="outline"
+                                  size="icon-sm"
+                                  aria-label={`Editar suspensión de ${suspension.docente}`}
+                                  onClick={() => setFormulario({ suspension })}
+                                />
+                              }>
+                                <Pencil />
+                              </TooltipTrigger>
+                              <TooltipContent>Editar</TooltipContent>
+                            </Tooltip>
                           )}
                           {puedeActualizar && programada && puedeCancelar && (
-                            <Button
-                              variant="outline"
-                              size="icon-sm"
-                              title="Cancelar"
-                              aria-label={`Cancelar suspensión programada de ${suspension.docente}`}
-                              onClick={() => setCancelando(suspension)}
-                            >
-                              <Ban />
-                            </Button>
+                            <Tooltip>
+                              <TooltipTrigger render={
+                                <Button
+                                  variant="outline"
+                                  size="icon-sm"
+                                  aria-label={`Cancelar suspensión programada de ${suspension.docente}`}
+                                  onClick={() => setCancelando(suspension)}
+                                />
+                              }>
+                                <Ban />
+                              </TooltipTrigger>
+                              <TooltipContent>Cancelar</TooltipContent>
+                            </Tooltip>
                           )}
                           {puedeActualizar && vigente && puedeFinalizar && (
-                            <Button
-                              variant="outline"
-                              size="icon-sm"
-                              title="Finalizar"
-                              aria-label={`Finalizar suspensión de ${suspension.docente}`}
-                              disabled={finalizar.isPending}
-                              onClick={() => void handleFinalizar(suspension.idSuspension)}
-                            >
-                              <Check />
-                            </Button>
+                            <Tooltip>
+                              <TooltipTrigger render={
+                                <Button
+                                  variant="outline"
+                                  size="icon-sm"
+                                  aria-label={`Finalizar suspensión de ${suspension.docente}`}
+                                  disabled={finalizar.isPending}
+                                  onClick={() => void handleFinalizar(suspension.idSuspension)}
+                                />
+                              }>
+                                <Check />
+                              </TooltipTrigger>
+                              <TooltipContent>Finalizar</TooltipContent>
+                            </Tooltip>
                           )}
                         </div>
                       </TableCell>

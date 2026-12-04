@@ -2,9 +2,10 @@
 
 import { useState } from "react"
 import { toast } from "sonner"
-import { FileDown, History, Pencil, Plus, Receipt } from "lucide-react"
+import { FileDown, History, Pencil, Plus, Receipt, Trash2 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Card, CardContent } from "@/components/ui/card"
 import {
   Table,
@@ -18,7 +19,8 @@ import {
 import { ConfirmarEliminar } from "@/components/seguridad/confirmar-eliminar"
 import { EstadoBadge } from "@/components/seguridad/estado-badge"
 import { Badge } from "@/components/ui/badge"
-import { TablaPaginacion } from "@/components/shared/paginacion-tabla"
+import { paginarFilas, TablaPaginacion } from "@/components/shared/paginacion-tabla"
+import { BuscadorTabla } from "@/components/shared/buscador-tabla"
 import { FilterSelect } from "@/components/shared/filter-select"
 import { BotonLimpiarFiltros } from "@/components/shared/boton-limpiar-filtros"
 import { ACCESO, anioParaFiltro, estadoAnioTexto, OPCIONES_ESTADO_ACCESO } from "@/lib/api/academico"
@@ -26,9 +28,11 @@ import {
   FilasCargando,
   MensajeSinDatos,
 } from "@/components/shared/table-helpers"
-import { useCrudMatriculas, useMatriculas } from "@/hooks/use-matricula"
+import { useCrudMatriculas, useMatriculas, useMatriculasParaFiltrar } from "@/hooks/use-matricula"
+import { useDebouncedValue } from "@/hooks/use-debounce"
+import { coincideBusqueda, tokensBusqueda } from "@/lib/busqueda"
 import { usePuede } from "@/hooks/use-permisos"
-import { useAniosEscolares } from "@/hooks/use-academico"
+import { useAniosEscolares, useGradosPorNivel, useNiveles, useSeccionesPorGrado, useTurnos } from "@/hooks/use-academico"
 import {
   ANIO_POR_COMENZAR,
   ETIQUETA_TIPO_INGRESO,
@@ -52,20 +56,49 @@ const TAMANIO_PAGINA = 10
 
 export function MatriculasTab() {
   const [page, setPage] = useState(0)
+  const [busqueda, setBusqueda] = useState("")
+  const busquedaDebounced = useDebouncedValue(busqueda, 300)
+  const hayBusqueda = Boolean(busqueda.trim())
+  const terminos = tokensBusqueda(hayBusqueda ? busquedaDebounced : "")
   const [filtroEstado, setFiltroEstado] = useState("")
   const [filtroIngreso, setFiltroIngreso] = useState<TipoIngresoMatricula | "">("")
   const [idAnioElegido, setIdAnioElegido] = useState<number | null>(null)
   const { data: aniosEscolares = [], isLoading: cargandoAnios } = useAniosEscolares()
   const anioDefecto = anioParaFiltro(aniosEscolares)
   const idAnio = idAnioElegido ?? anioDefecto?.idAnio
-  const { data, isLoading: cargandoMatriculas, isError, refetch } = useMatriculas(
-    page,
-    TAMANIO_PAGINA,
-    filtroEstado ? Number(filtroEstado) : undefined,
-    idAnio,
-    idAnio != null,
-    filtroIngreso || undefined
+  const [nivel, setNivel] = useState("")
+  const [grado, setGrado] = useState("")
+  const [seccion, setSeccion] = useState("")
+  const [turno, setTurno] = useState("")
+  const { data: niveles = [] } = useNiveles()
+  const { data: grados = [] } = useGradosPorNivel(Number(nivel) || null)
+  const { data: secciones = [] } = useSeccionesPorGrado(Number(grado) || null)
+  const { data: turnos = [] } = useTurnos()
+  const gradosDelAnio = grados.filter((g) =>
+    g.idAnio === idAnio || g.secciones.some((s) => s.idAnio === idAnio)
   )
+  const seccionesDelAnio = secciones.filter((s) => s.idAnio === idAnio)
+  const requiereListadoCompleto = Boolean(nivel || grado || seccion || turno) || hayBusqueda
+  const idAcceso = filtroEstado ? Number(filtroEstado) : undefined
+  const consultaPagina = useMatriculas(
+    page, TAMANIO_PAGINA, idAcceso, idAnio,
+    idAnio != null && !requiereListadoCompleto, filtroIngreso || undefined
+  )
+  const consultaCompleta = useMatriculasParaFiltrar(
+    idAnio, idAcceso, filtroIngreso || undefined, requiereListadoCompleto
+  )
+  const consulta = requiereListadoCompleto ? consultaCompleta : consultaPagina
+  const { isLoading: cargandoMatriculas, isError, refetch } = consulta
+  const filasFiltradas = consultaCompleta.data?.filter((fila) =>
+    (!nivel || fila.idNivel === Number(nivel)) &&
+    (!grado || fila.idGrado === Number(grado)) &&
+    (!seccion || fila.idGradoSeccion === Number(seccion)) &&
+    (!turno || fila.idTurno === Number(turno)) &&
+    coincideBusqueda([fila.alumno, fila.codigoAlumno, fila.documentoAlumno], terminos)
+  )
+  const data = requiereListadoCompleto
+    ? filasFiltradas && paginarFilas(filasFiltradas, page)
+    : consultaPagina.data
   const isLoading = cargandoAnios || cargandoMatriculas
   const crud = useCrudMatriculas()
   const puedeCrear = usePuede("MATRICULAS", "CREAR")
@@ -77,6 +110,7 @@ export function MatriculasTab() {
   const [nuevaOpen, setNuevaOpen] = useState(false)
   const [editando, setEditando] = useState<MatriculaResponse | null>(null)
   const [pagos, setPagos] = useState<MatriculaResponse | null>(null)
+  const [matriculaPorEliminar, setMatriculaPorEliminar] = useState<number | null>(null)
   const [historial, setHistorial] = useState<MatriculaResponse | null>(null)
   const [reporteOpen, setReporteOpen] = useState(false)
   const filtrosReporte = useFiltrosAcademicos()
@@ -115,16 +149,22 @@ export function MatriculasTab() {
     setReporteIngreso(value as TipoIngresoMatricula | "")
   }
 
-  const hayFiltros =
-    idAnio !== (anioDefecto?.idAnio ?? null) || filtroEstado !== "" || filtroIngreso !== ""
+  const hayFiltros = requiereListadoCompleto || filtroEstado !== "" || filtroIngreso !== ""
+
+  function restablecerAcademicos() {
+    setNivel("")
+    setGrado("")
+    setSeccion("")
+    setTurno("")
+  }
 
   function limpiarFiltros() {
-    setIdAnioElegido(null)
+    setBusqueda("")
+    restablecerAcademicos()
     setFiltroEstado("")
     setFiltroIngreso("")
     setPage(0)
   }
-
   async function handleEliminar(matricula: MatriculaResponse) {
     try {
       await crud.eliminar.mutateAsync(matricula.idMatricula)
@@ -143,23 +183,16 @@ export function MatriculasTab() {
     <div className="flex flex-col gap-4">
       <Card className="rounded-[20px] border-[0.80px] border-[#D9DBE9]">
         <CardContent className="flex flex-col gap-4 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="space-y-0.5">
-              <h2 className="text-[20px] font-semibold tracking-tight">Matrículas</h2>
-              <p className="text-[14px] leading-5 text-muted-foreground">Alumnos matriculados por año escolar y sección.</p>
-            </div>
-            <div className="flex max-w-full flex-wrap items-center gap-3">
-              <FilterSelect
-                value={idAnio ? String(idAnio) : ""}
+          <div className="flex flex-wrap items-start gap-2">
+            <div className="flex min-w-0 flex-1 basis-[28rem] flex-wrap items-center gap-2">
+              <BuscadorTabla
+                value={busqueda}
                 onValueChange={(valor) => {
-                  setIdAnioElegido(Number(valor))
+                  setBusqueda(valor)
                   setPage(0)
                 }}
-                options={[...aniosEscolares]
-                  .sort((a, b) => b.anio.localeCompare(a.anio))
-                  .map((a) => ({ value: String(a.idAnio), label: `${a.anio} · ${estadoAnioTexto(a.estado)}` }))}
-                includeAll={false}
-                className="w-[180px] max-w-full shrink-0"
+                placeholder="Buscar por alumno, código o DNI"
+                className="min-w-0 basis-64 grow sm:max-w-[34.75rem]"
               />
               <FilterSelect
                 value={filtroEstado}
@@ -175,33 +208,107 @@ export function MatriculasTab() {
                 allLabel="Todos los ingresos"
                 className="w-[180px] max-w-full shrink-0"
               />
-              {puedeExportar && (
-                <Button variant="outline" size="sm" className="h-8 rounded-[8px] border-[#A9A9AA] text-[12px]" onClick={() => {
-                    filtrosReporte.iniciar({ idAnio: idAnio ?? null })
-                    setReporteEstado(filtroEstado)
-                    setReporteIngreso(filtroIngreso)
-                    setReporteOpen(true)
-                  }}>
-                  <FileDown data-icon="inline-start" />
-                  Generar reporte
-                </Button>
-              )}
-              {puedeCrear && (
-                <Button
-                  variant="brand"
-                  className="rounded-[8px] text-[12px] font-semibold"
-                  onClick={() => setNuevaOpen(true)}
-                >
-                  <Plus data-icon="inline-start" />
-                  Nueva matrícula
-                </Button>
-              )}
-              <BotonLimpiarFiltros
-                visible={hayFiltros}
-                onClick={limpiarFiltros}
-                className="ml-0 sm:ml-auto"
+            </div>
+            {(puedeExportar || puedeCrear) && (
+              <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
+                {puedeExportar && (
+                  <Button variant="outline" size="sm" className="h-8 rounded-[8px] border-[#A9A9AA] text-[12px]" onClick={() => {
+                      filtrosReporte.iniciar({ idAnio: idAnio ?? null })
+                      setReporteEstado(filtroEstado)
+                      setReporteIngreso(filtroIngreso)
+                      setReporteOpen(true)
+                    }}>
+                    <FileDown data-icon="inline-start" />
+                    Generar reporte
+                  </Button>
+                )}
+                {puedeCrear && (
+                  <Button
+                    variant="brand"
+                    className="rounded-[8px] text-[12px] font-semibold"
+                    onClick={() => setNuevaOpen(true)}
+                  >
+                    <Plus data-icon="inline-start" />
+                    Nueva matrícula
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
+          <div className="flex flex-wrap items-start gap-2">
+            <div className="flex min-w-0 flex-1 basis-[24rem] flex-wrap items-center gap-2">
+              <FilterSelect
+                value={idAnio ? String(idAnio) : ""}
+                onValueChange={(valor) => {
+                  setIdAnioElegido(Number(valor))
+                  setGrado("")
+                  setSeccion("")
+                  setPage(0)
+                }}
+                options={[...aniosEscolares]
+                  .sort((a, b) => b.anio.localeCompare(a.anio))
+                  .map((a) => ({ value: String(a.idAnio), label: `${a.anio} · ${estadoAnioTexto(a.estado)}` }))}
+                includeAll={false}
+                className="w-[180px] max-w-full shrink-0"
+              />
+              <FilterSelect
+                value={nivel}
+                onValueChange={(valor) => {
+                  setNivel(valor)
+                  setGrado("")
+                  setSeccion("")
+                  setPage(0)
+                }}
+                options={niveles.map((n) => ({ value: String(n.idNivel), label: n.nombre }))}
+                allLabel="Todos los niveles"
+                disabled={!idAnio}
+                className="w-[180px] max-w-full shrink-0"
+              />
+              <FilterSelect
+                value={grado}
+                onValueChange={(valor) => {
+                  setGrado(valor)
+                  setSeccion("")
+                  setPage(0)
+                }}
+                options={gradosDelAnio.map((g) => ({ value: String(g.idGrado), label: g.nombre }))}
+                allLabel="Todos los grados"
+                disabled={!nivel}
+                className="w-[180px] max-w-full shrink-0"
+              />
+              <FilterSelect
+                value={seccion}
+                onValueChange={(valor) => {
+                  setSeccion(valor)
+                  setPage(0)
+                }}
+                options={seccionesDelAnio.map((s) => ({
+                  value: String(s.idGradoSeccion),
+                  label: seccionesDelAnio.some((otra) => otra.idGradoSeccion !== s.idGradoSeccion && otra.nombre === s.nombre)
+                    ? `${s.nombre} · ${s.turno}`
+                    : s.nombre,
+                }))}
+                allLabel="Todas las secciones"
+                disabled={!grado}
+                className="w-[180px] max-w-full shrink-0"
+              />
+              <FilterSelect
+                value={turno}
+                onValueChange={(valor) => {
+                  setTurno(valor)
+                  setPage(0)
+                }}
+                options={turnos.map((t) => ({ value: String(t.idTurno), label: t.nombre }))}
+                allLabel="Todos los turnos"
+                disabled={!idAnio}
+                className="w-[180px] max-w-full shrink-0"
               />
             </div>
+            <BotonLimpiarFiltros
+              className="ml-auto"
+              visible={hayFiltros}
+              onClick={limpiarFiltros}
+            />
           </div>
 
           <div className="overflow-x-auto rounded-[8px] border border-[#D9DBE9]">
@@ -272,41 +379,76 @@ export function MatriculasTab() {
                     </TableCell>
                     <TableCell className="text-center">
                       <div className="flex justify-center gap-2">
-                        <Button
-                          variant="outline"
-                          size="icon-sm"
-                          aria-label={`Historial de ${matricula.alumno}`}
-                          onClick={() => setHistorial(matricula)}
-                        >
-                          <History />
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="icon-sm"
-                          aria-label={`Pagos de ${matricula.alumno}`}
-                          onClick={() => setPagos(matricula)}
-                        >
-                          <Receipt />
-                        </Button>
+                        <Tooltip>
+                          <TooltipTrigger render={
+                            <Button
+                              variant="outline"
+                              size="icon-sm"
+                              aria-label={`Historial de ${matricula.alumno}`}
+                              onClick={() => setHistorial(matricula)}
+                              />
+                          }>
+                            <History />
+                          </TooltipTrigger>
+                          <TooltipContent>Historial de secciones</TooltipContent>
+                        </Tooltip>
+                        <Tooltip>
+                          <TooltipTrigger render={
+                            <Button
+                              variant="outline"
+                              size="icon-sm"
+                              aria-label={`Pagos de ${matricula.alumno}`}
+                              onClick={() => setPagos(matricula)}
+                              />
+                          }>
+                            <Receipt />
+                          </TooltipTrigger>
+                          <TooltipContent>Pagos de matrícula</TooltipContent>
+                        </Tooltip>
                         {puedeImprimirFicha && (
                           <BotonFicha idMatricula={matricula.idMatricula} alumno={matricula.alumno} />
                         )}
                         {puedeActualizar && (
-                          <Button
-                            variant="outline"
-                            size="icon-sm"
-                            aria-label={`Editar matrícula de ${matricula.alumno}`}
-                            onClick={() => setEditando(matricula)}
-                          >
-                            <Pencil />
-                          </Button>
+                          <Tooltip>
+                            <TooltipTrigger render={
+                              <Button
+                                variant="outline"
+                                size="icon-sm"
+                                aria-label={`Editar matrícula de ${matricula.alumno}`}
+                                onClick={() => setEditando(matricula)}
+                                />
+                            }>
+                              <Pencil />
+                            </TooltipTrigger>
+                            <TooltipContent>Editar matrícula</TooltipContent>
+                          </Tooltip>
                         )}
                         {puedeEliminar && matricula.estadoAnio === ANIO_POR_COMENZAR && (
-                          <ConfirmarEliminar
-                            titulo="Eliminar matrícula"
-                            descripcion={`Se eliminará la matrícula de "${matricula.alumno}" y se liberará su cupo. Si era su primera matrícula, también se quitan el alumno y los apoderados sin otros hijos. El pago no se devuelve.`}
-                            onConfirm={() => handleEliminar(matricula)}
-                          />
+                          <>
+                            <Tooltip>
+                              <TooltipTrigger render={
+                                <Button
+                                  variant="outline"
+                                  size="icon-sm"
+                                  aria-label={`Eliminar matrícula de ${matricula.alumno}`}
+                                  aria-haspopup="dialog"
+                                  onClick={() => setMatriculaPorEliminar(matricula.idMatricula)}
+                                />
+                              }>
+                                <Trash2 className="text-destructive" />
+                              </TooltipTrigger>
+                              <TooltipContent>Eliminar matrícula</TooltipContent>
+                            </Tooltip>
+                            <ConfirmarEliminar
+                              open={matriculaPorEliminar === matricula.idMatricula}
+                              onOpenChange={(open) => {
+                                if (!open) setMatriculaPorEliminar(null)
+                              }}
+                              titulo="Eliminar matrícula"
+                              descripcion={`Se eliminará la matrícula de "${matricula.alumno}" y se liberará su cupo. Si era su primera matrícula, también se quitan el alumno y los apoderados sin otros hijos. El pago no se devuelve.`}
+                              onConfirm={() => handleEliminar(matricula)}
+                            />
+                          </>
                         )}
                       </div>
                     </TableCell>
@@ -331,6 +473,7 @@ export function MatriculasTab() {
             onCreada={(matricula) => {
               // Muestra la matrícula recién creada aunque sea de otro año o estado.
               setIdAnioElegido(matricula.idAnio)
+              restablecerAcademicos()
               setFiltroEstado("")
               setPage(0)
             }}

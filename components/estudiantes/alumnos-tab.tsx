@@ -2,13 +2,15 @@
 
 import { Fragment, useMemo, useState } from "react"
 import { toast } from "sonner"
-import { ChevronDown, FileDown, Pencil, Plus, QrCode, RotateCcw, Search } from "lucide-react"
+import { ChevronDown, FileDown, Pencil, Plus, QrCode, RotateCcw } from "lucide-react"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Card, CardContent } from "@/components/ui/card"
-import { Input } from "@/components/ui/input"
+import { BuscadorTabla } from "@/components/shared/buscador-tabla"
+import { FilterSelect } from "@/components/shared/filter-select"
 import {
   Select,
   SelectContent,
@@ -198,15 +200,12 @@ export function AlumnosTab() {
       <CardContent className="flex flex-col gap-4 p-4">
         {/* Búsqueda y reportes independientes del contexto académico de la tabla. */}
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-0 basis-[200px] flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              placeholder="Buscar por alumno, código o DNI"
-              value={busqueda}
-              onChange={(e) => cambiarBusqueda(e.target.value)}
-              className="h-8 rounded-[8px] border-[0.80px] border-[#A9A9AA] bg-white pl-9 text-[13px] placeholder:text-[12px]"
-            />
-          </div>
+          <BuscadorTabla
+            placeholder="Buscar por alumno, código o DNI"
+            value={busqueda}
+            onValueChange={cambiarBusqueda}
+            className="min-w-0 basis-[200px] flex-1"
+          />
           {puedeExportar && (
             <Button variant="outline" size="sm" className="ml-auto h-8 rounded-[8px] border-[#A9A9AA] text-[12px] font-semibold text-[#495057]" onClick={() => {
               filtrosReporte.iniciar({
@@ -224,7 +223,7 @@ export function AlumnosTab() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Select value={idAnio ? String(idAnio) : ""} onValueChange={(v) => v && cambiarAnio(Number(v))} disabled={cargandoAnios || errorAnios || !anios.length}>
-            <SelectTrigger className="h-8 w-[240px] max-w-full shrink-0 rounded-[8px] border-[0.80px] border-[#A9A9AA] bg-white text-[12px]" aria-label="Año escolar">
+            <SelectTrigger className="w-[240px] max-w-full shrink-0" aria-label="Año escolar">
               <SelectValue>{anioSeleccionado ? `${anioSeleccionado.anio} · ${estadoAnioTexto(anioSeleccionado.estado)}` : "Selecciona un año escolar"}</SelectValue>
             </SelectTrigger>
             <SelectContent><SelectGroup>
@@ -233,77 +232,36 @@ export function AlumnosTab() {
               ))}
             </SelectGroup></SelectContent>
           </Select>
-          <Select value={idNivel ? String(idNivel) : "__all"} onValueChange={(v) => cambiarNivel(v === "__all" ? null : Number(v))}>
-            <SelectTrigger className="h-8 w-[162px] max-w-full shrink-0 rounded-[8px] border-[0.80px] border-[#A9A9AA] bg-white text-[12px]">
-              <SelectValue>{niveles.find((n) => n.idNivel === idNivel)?.nombre ?? "Todos los niveles"}</SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectItem value="__all">Todos los niveles</SelectItem>
-                {niveles.map((n) => (
-                  <SelectItem key={n.idNivel} value={String(n.idNivel)}>
-                    {n.nombre}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-          {/* Grados depende de nivel */}
-          <Select
-            value={idGrado ? String(idGrado) : "__all"}
-            onValueChange={(v) => cambiarGrado(v === "__all" ? null : Number(v))}
+          <FilterSelect
+            value={idNivel ? String(idNivel) : ""}
+            onValueChange={(valor) => cambiarNivel(valor ? Number(valor) : null)}
+            options={niveles.map((n) => ({ value: String(n.idNivel), label: n.nombre }))}
+            allLabel="Todos los niveles"
+            className="w-[162px] max-w-full shrink-0"
+          />
+          <FilterSelect
+            value={idGrado ? String(idGrado) : ""}
+            onValueChange={(valor) => cambiarGrado(valor ? Number(valor) : null)}
+            options={gradosOpciones.map((g) => ({ value: String(g.idGrado), label: g.nombre }))}
+            allLabel="Todos los grados"
             disabled={!idNivel || !puedeConsultar}
-          >
-            <SelectTrigger className="h-8 w-[162px] max-w-full shrink-0 rounded-[8px] border-[0.80px] border-[#A9A9AA] bg-white text-[12px] disabled:opacity-50">
-              <SelectValue>{gradosOpciones.find((g) => g.idGrado === idGrado)?.nombre ?? "Todos los grados"}</SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectItem value="__all">Todos los grados</SelectItem>
-                {gradosOpciones.map((g) => (
-                  <SelectItem key={g.idGrado} value={String(g.idGrado)}>
-                    {g.nombre}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-
-          <Select
-            value={idSeccion ? String(idSeccion) : "__all"}
-            onValueChange={(v) => cambiarSeccion(v === "__all" ? null : Number(v))}
+            className="w-[162px] max-w-full shrink-0"
+          />
+          <FilterSelect
+            value={idSeccion ? String(idSeccion) : ""}
+            onValueChange={(valor) => cambiarSeccion(valor ? Number(valor) : null)}
+            options={seccionesOpciones.map((s) => ({ value: String(s.idSeccion), label: nombreSeccion(s) }))}
+            allLabel="Todas las secciones"
             disabled={!idGrado || !puedeConsultar}
-          >
-            <SelectTrigger className="h-8 w-[162px] max-w-full shrink-0 rounded-[8px] border-[0.80px] border-[#A9A9AA] bg-white text-[12px] disabled:opacity-50">
-              <SelectValue>{seccionSeleccionada ? nombreSeccion(seccionSeleccionada) : "Todas las secciones"}</SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectItem value="__all">Todas las secciones</SelectItem>
-                {seccionesOpciones.map((s) => (
-                  <SelectItem key={s.idGradoSeccion} value={String(s.idSeccion)}>
-                    {nombreSeccion(s)}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-
-          <Select value={idTurno ? String(idTurno) : "__all"} onValueChange={(v) => cambiarTurno(v === "__all" ? null : Number(v))}>
-            <SelectTrigger className="h-8 w-[162px] max-w-full shrink-0 rounded-[8px] border-[0.80px] border-[#A9A9AA] bg-white text-[12px]">
-              <SelectValue>{turnos.find((t) => t.idTurno === idTurno)?.nombre ?? "Todos los turnos"}</SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                <SelectItem value="__all">Todos los turnos</SelectItem>
-                {turnos.map((t) => (
-                  <SelectItem key={t.idTurno} value={String(t.idTurno)}>
-                    {t.nombre}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
+            className="w-[162px] max-w-full shrink-0"
+          />
+          <FilterSelect
+            value={idTurno ? String(idTurno) : ""}
+            onValueChange={(valor) => cambiarTurno(valor ? Number(valor) : null)}
+            options={turnos.map((t) => ({ value: String(t.idTurno), label: t.nombre }))}
+            allLabel="Todos los turnos"
+            className="w-[162px] max-w-full shrink-0"
+          />
 
           <div className="ml-auto flex gap-2">
             {hayFiltros && (
@@ -416,29 +374,41 @@ export function AlumnosTab() {
                           <EstadoBadge accesoId={alumno.accesoId} />
                         </TableCell>
                         <TableCell className="text-center">
-                          <div className="flex justify-center gap-1">
-                            <Button
-                              variant="outline"
-                              size="icon-sm"
-                              className="size-7 rounded-[8px] border-[0.50px] border-[#A9A9AA]"
-                              aria-label={`QR de ${nombreCompleto}`}
-                              onClick={(e) => { e.stopPropagation(); setQrAlumno(alumno) }}
-                            >
-                              <QrCode className="size-3.5" />
-                            </Button>
-                            {puedeActualizar && (
-                              <Button
-                                variant="outline"
-                                size="icon-sm"
-                                className="size-7 rounded-[8px] border-[0.50px] border-[#A9A9AA]"
-                                aria-label={`Editar ${nombreCompleto}`}
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  setEditando(alumno)
-                                }}
+                          <div className="flex justify-center gap-2">
+                            <Tooltip>
+                              <TooltipTrigger
+                                render={
+                                  <Button
+                                    variant="outline"
+                                    size="icon-sm"
+                                    aria-label={`Descargar QR de ${nombreCompleto}`}
+                                    onClick={(e) => { e.stopPropagation(); setQrAlumno(alumno) }}
+                                  />
+                                }
                               >
-                                <Pencil className="size-3.5" />
-                              </Button>
+                                <QrCode />
+                              </TooltipTrigger>
+                              <TooltipContent>Descargar QR</TooltipContent>
+                            </Tooltip>
+                            {puedeActualizar && (
+                              <Tooltip>
+                                <TooltipTrigger
+                                  render={
+                                    <Button
+                                      variant="outline"
+                                      size="icon-sm"
+                                      aria-label={`Editar estudiante ${nombreCompleto}`}
+                                      onClick={(e) => {
+                                        e.stopPropagation()
+                                        setEditando(alumno)
+                                      }}
+                                    />
+                                  }
+                                >
+                                  <Pencil />
+                                </TooltipTrigger>
+                                <TooltipContent>Editar estudiante</TooltipContent>
+                              </Tooltip>
                             )}
                           </div>
                         </TableCell>

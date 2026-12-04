@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
-import { AlertTriangle, Coffee, Lock, Pencil, Plus, RotateCcw, X } from "lucide-react"
+import { AlertTriangle, Coffee, Lock, Plus, RotateCcw, X } from "lucide-react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form"
 
@@ -37,7 +37,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 
-import { ConfirmarEliminar } from "@/components/seguridad/confirmar-eliminar"
+import { AccionesFila } from "@/components/shared/table-helpers"
 import { BotonReintentar } from "@/components/shared/boton-reintentar"
 import { FilterSelect } from "@/components/shared/filter-select"
 import { BuscadorTabla } from "@/components/shared/buscador-tabla"
@@ -267,28 +267,21 @@ export default function AsignacionesTab() {
   // Función (no componente): así el diálogo de eliminar no se desmonta al recargar los datos.
   function accionesDe(asignacion: AsignacionResponse) {
     return (
-      <div className="flex shrink-0 justify-center gap-2">
-        {puedeActualizar && (
-          <Button
-            variant="outline"
-            size="icon-sm"
-            aria-label={`Editar ${asignacion.curso}`}
-            onClick={() => {
-              setEditando(asignacion)
-              setDialogOpen(true)
-            }}
-          >
-            <Pencil />
-          </Button>
-        )}
-        {puedeEliminar && (
-          <ConfirmarEliminar
-            titulo="Eliminar asignación"
-            descripcion={`Se eliminará la asignación de "${asignacion.curso}" (${asignacion.docente}).`}
-            onConfirm={() => handleEliminar(asignacion)}
-          />
-        )}
-      </div>
+      <AccionesFila
+        className="shrink-0 justify-center"
+        puedeActualizar={puedeActualizar}
+        puedeEliminar={puedeEliminar}
+        ariaEditar={`Editar ${asignacion.curso}`}
+        onEditar={() => {
+          setEditando(asignacion)
+          setDialogOpen(true)
+        }}
+        tooltipEditar="Editar asignación"
+        tooltipEliminar="Eliminar asignación"
+        tituloEliminar="Eliminar asignación"
+        descripcionEliminar={`Se eliminará la asignación de "${asignacion.curso}" (${asignacion.docente}).`}
+        onEliminar={() => handleEliminar(asignacion)}
+      />
     )
   }
 

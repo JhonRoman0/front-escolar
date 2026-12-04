@@ -11,6 +11,7 @@ import { useAuth } from "@/components/auth-provider"
 import { usePuede } from "@/hooks/use-permisos"
 import { CalendarioSemanal } from "@/components/horario/calendario-semanal"
 import { BotonLimpiarFiltros } from "@/components/shared/boton-limpiar-filtros"
+import { SelectorDocenteHorario } from "./selector-docente-horario"
 import { FilterSelect } from "@/components/shared/filter-select"
 import { GradoSeccionCascada } from "@/components/shared/grado-seccion-cascada"
 import { useAniosEscolares, useAsignaciones, useDocenteDeUsuario, useDocentes, useGrados, useTurnos } from "@/hooks/use-academico"
@@ -384,13 +385,10 @@ function Horario({ esAdmin }: { esAdmin: boolean }) {
                 onGradoChange={cambiarGrado}
                 allowedAnios={idAnio != null ? new Set([idAnio]) : undefined}
               />
-              <FilterSelect
-                label="Docente"
-                value={idDocente ? String(idDocente) : ""}
-                onValueChange={(v) => setIdDocente(v ? Number(v) : null)}
-                options={opcionesDocentes}
-                className="w-[220px]"
-                opcionesLargas
+              <SelectorDocenteHorario
+                valor={idDocente ? String(idDocente) : ""}
+                onChange={(v) => setIdDocente(v ? Number(v) : null)}
+                opciones={opcionesDocentes}
               />
               <BotonLimpiarFiltros visible={hayFiltros} onClick={limpiarFiltros} />
             </>

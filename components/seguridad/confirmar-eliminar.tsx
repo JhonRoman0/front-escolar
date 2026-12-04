@@ -4,6 +4,8 @@ import { useState, type ReactNode } from "react"
 import { Loader2, Trash2 } from "lucide-react"
 
 import { Button, buttonVariants } from "@/components/ui/button"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { cn } from "@/lib/utils"
 import type { VariantProps } from "class-variance-authority"
 import {
   Dialog,
@@ -20,6 +22,7 @@ interface ConfirmarEliminarProps {
   descripcion: string
   contenido?: ReactNode
   onConfirm: () => Promise<void>
+  tooltip?: string
   className?: string
   disabled?: boolean
   forceOverlay?: boolean
@@ -42,6 +45,7 @@ export function ConfirmarEliminar({
   descripcion,
   contenido,
   onConfirm,
+  tooltip,
   className,
   disabled,
   forceOverlay = false,
@@ -73,23 +77,32 @@ export function ConfirmarEliminar({
     }
   }
 
+  const boton = (
+    <Button
+      variant="outline"
+      size="icon-sm"
+      className={tooltip && disabled
+        ? cn(className, "aria-disabled:opacity-50 aria-disabled:active:translate-y-0 aria-disabled:hover:bg-background aria-disabled:hover:text-inherit dark:aria-disabled:hover:bg-input/30")
+        : className}
+      focusableWhenDisabled={!!tooltip}
+      aria-label={`${textoBoton} ${titulo}`}
+      disabled={disabled}
+    />
+  )
+  const disparador = (
+    <DialogTrigger render={tooltip ? <TooltipTrigger render={boton} /> : boton}>
+      {icono}
+    </DialogTrigger>
+  )
+
   return (
     <Dialog open={open} onOpenChange={disabled ? undefined : setOpen}>
-      {controlado ? null : (
-        <DialogTrigger
-          render={
-            <Button
-              variant="outline"
-              size="icon-sm"
-              className={className}
-              aria-label={`${textoBoton} ${titulo}`}
-              disabled={disabled}
-            />
-          }
-        >
-          {icono}
-        </DialogTrigger>
-      )}
+      {!controlado && (tooltip ? (
+        <Tooltip>
+          {disparador}
+          <TooltipContent>{tooltip}</TooltipContent>
+        </Tooltip>
+      ) : disparador)}
       <DialogContent forceOverlay={forceOverlay}>
         <DialogHeader>
           <DialogTitle>{titulo}</DialogTitle>

@@ -35,6 +35,30 @@ export function useMatriculas(page: number, size = 10, idAcceso?: number, idAnio
   })
 }
 
+export function useMatriculasParaFiltrar(
+  idAnio: number | undefined,
+  idAcceso: number | undefined,
+  tipoIngreso: TipoIngresoMatricula | undefined,
+  habilitado: boolean
+) {
+  return useQuery({
+    queryKey: [...KEYS.matriculas, "listado-completo", idAnio, idAcceso, tipoIngreso],
+    enabled: habilitado && idAnio != null,
+    staleTime: 60_000,
+    queryFn: async ({ signal }) => {
+      const size = 100
+      const primera = await matriculasApi.listar(0, size, idAcceso, idAnio, tipoIngreso)
+      const filas = [...primera.content]
+      for (let pagina = 1; pagina < primera.totalPages; pagina++) {
+        signal.throwIfAborted()
+        const datos = await matriculasApi.listar(pagina, size, idAcceso, idAnio, tipoIngreso)
+        filas.push(...datos.content)
+      }
+      return filas
+    },
+  })
+}
+
 /** Notas finales que le faltan en periodos cerrados: se avisa antes del cambio de sección. */
 export function usePendientesCambioSeccion(id: number, habilitado: boolean) {
   return useQuery({

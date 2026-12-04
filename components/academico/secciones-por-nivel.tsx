@@ -436,7 +436,7 @@ function NivelTabla({ bloque, puedeActualizar, onEditar }: NivelTablaProps) {
                       {fila.anio}
                     </TableCell>
                     <TableCell className={cn("text-right", borde)}>
-                      <AccionesFila
+                      <AccionesFila tooltipEditar="Editar secciones"
                         puedeActualizar={puedeActualizar}
                         puedeEliminar={false}
                         onEditar={() => onEditar(grupo.grado, fila.idTurno, fila.idAnio)}

@@ -103,7 +103,7 @@ export function MetodosPagoTab() {
                       <EstadoBadge accesoId={metodo.activo ? ACCESO.ACTIVO : ACCESO.INACTIVO} />
                     </TableCell>
                     <TableCell className="text-center">
-                      <AccionesFila
+                      <AccionesFila tooltipEditar="Editar método de pago" tooltipEliminar="Eliminar método de pago"
                         className="justify-center"
                         puedeActualizar={puedeActualizar}
                         puedeEliminar={puedeEliminar}

@@ -16,6 +16,7 @@ import {
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Card, CardContent } from "@/components/ui/card"
 import {
   Dialog,
@@ -838,33 +839,39 @@ function EditarSeccionesDialog({
                           </Button>
                         </div>
                       ) : (
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          disabled={
-                            !puedeEliminar ||
-                            bloqueada ||
-                            eliminar.isPending ||
-                            motivoBloqueo !== null
-                          }
-                          onClick={() =>
-                            setConfirmarEliminar({
-                              open: true,
-                              id: s.idGradoSeccion,
-                              nombre: s.nombre,
-                            })
-                          }
-                          aria-label={`Eliminar sección ${s.nombre}`}
-                          title={
+                        <Tooltip>
+                          <TooltipTrigger render={
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              disabled={
+                                !puedeEliminar ||
+                                bloqueada ||
+                                eliminar.isPending ||
+                                motivoBloqueo !== null
+                              }
+                              onClick={() =>
+                                setConfirmarEliminar({
+                                  open: true,
+                                  id: s.idGradoSeccion,
+                                  nombre: s.nombre,
+                                })
+                              }
+                              aria-label={`Eliminar sección ${s.nombre}`}
+                              focusableWhenDisabled
+                              className="aria-disabled:opacity-50 aria-disabled:active:translate-y-0 aria-disabled:hover:bg-transparent aria-disabled:hover:text-inherit dark:aria-disabled:hover:bg-transparent"
+                            />
+                          }>
+                            <Trash2 />
+                          </TooltipTrigger>
+                          <TooltipContent>{
                             bloqueada
                               ? "No se puede eliminar: tiene alumnos matriculados o cursos asignados"
                               : motivoBloqueo
                                 ? motivoBloqueo
                                 : `Eliminar sección ${s.nombre}`
-                          }
-                        >
-                          <Trash2 />
-                        </Button>
+                          }</TooltipContent>
+                        </Tooltip>
                       )}
                     </li>
                   )

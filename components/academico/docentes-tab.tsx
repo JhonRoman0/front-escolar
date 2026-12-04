@@ -5,13 +5,14 @@ import { useValidarDniPersona } from "@/hooks/use-validar-dni-persona"
 
 import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
-import { FileDown, Loader2, Lock, Pencil } from "lucide-react"
+import { FileDown, Loader2, Lock, Pencil, Trash2 } from "lucide-react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Controller, useForm } from "react-hook-form"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Card, CardContent } from "@/components/ui/card"
 import {
   Dialog,
@@ -98,6 +99,7 @@ export default function DocentesTab() {
 
   const [page, setPage] = useState(0)
   const [dialogOpen, setDialogOpen] = useState(false)
+  const [docentePorEliminar, setDocentePorEliminar] = useState<number | null>(null)
   const [editando, setEditando] = useState<DocenteResponse | null>(null)
   const [reporteOpen, setReporteOpen] = useState(false)
   const [busqueda, setBusqueda] = useState("")
@@ -354,29 +356,69 @@ export default function DocentesTab() {
                     <TableCell className="text-center">
                       <div className="flex justify-center gap-2">
                         {puedeActualizar && (
-                          <Button
-                            variant="outline"
-                            size="icon-sm"
-                            aria-label={`Editar ${nombreCompleto}`}
-                            onClick={() => {
-                              setEditando(docente)
-                              setDialogOpen(true)
-                            }}
-                          >
-                            <Pencil />
-                          </Button>
+                          <Tooltip>
+                            <TooltipTrigger
+                              render={
+                                <Button
+                                  variant="outline"
+                                  size="icon-sm"
+                                  aria-label={`Editar ${nombreCompleto}`}
+                                  onClick={() => {
+                                    setEditando(docente)
+                                    setDialogOpen(true)
+                                  }}
+                                />
+                              }
+                            >
+                              <Pencil />
+                            </TooltipTrigger>
+                            <TooltipContent>Editar docente</TooltipContent>
+                          </Tooltip>
                         )}
                         {puedeEliminar && (
-                          <ConfirmarEliminar
-                            titulo="Eliminar docente"
-                            descripcion={
-                              docente.accesoId !== 2
-                                ? "Solo se pueden eliminar docentes INACTIVOS. Primero suspenda al docente."
-                                : `Se eliminará el acceso de "${nombreCompleto}". Esta acción no se puede deshacer.`
-                            }
-                            onConfirm={() => handleEliminar(docente)}
-                            disabled={docente.accesoId !== 2}
-                          />
+                          <>
+                            <Tooltip>
+                              <TooltipTrigger
+                                render={
+                                  <Button
+                                    variant="outline"
+                                    size="icon-sm"
+                                    aria-label={`Eliminar docente ${nombreCompleto}`}
+                                    aria-haspopup="dialog"
+                                    disabled={docente.accesoId !== 2}
+                                    focusableWhenDisabled
+                                    className="disabled:pointer-events-auto aria-disabled:opacity-50 aria-disabled:hover:bg-background aria-disabled:hover:text-inherit dark:aria-disabled:hover:bg-input/30"
+                                    onClick={() => {
+                                      if (docente.accesoId === 2) setDocentePorEliminar(docente.idDocente)
+                                    }}
+                                  />
+                                }
+                              >
+                                <Trash2 className="text-destructive" />
+                              </TooltipTrigger>
+                              <TooltipContent>
+                                {docente.accesoId === 2
+                                  ? "Eliminar docente"
+                                  : docente.accesoId == null || docente.accesoId === ACCESO.ACTIVO
+                                    ? "No se puede eliminar un docente activo"
+                                    : "No se puede eliminar un docente en su estado actual"}
+                              </TooltipContent>
+                            </Tooltip>
+                            <ConfirmarEliminar
+                              open={docentePorEliminar === docente.idDocente && docente.accesoId === 2}
+                              onOpenChange={(open) => {
+                                if (!open) setDocentePorEliminar(null)
+                              }}
+                              titulo="Eliminar docente"
+                              descripcion={
+                                docente.accesoId !== 2
+                                  ? "Solo se pueden eliminar docentes INACTIVOS. Primero suspenda al docente."
+                                  : `Se eliminará el acceso de "${nombreCompleto}". Esta acción no se puede deshacer.`
+                              }
+                              onConfirm={() => handleEliminar(docente)}
+                              disabled={docente.accesoId !== 2}
+                            />
+                          </>
                         )}
                       </div>
                     </TableCell>
