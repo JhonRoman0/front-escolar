@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
-import { CheckCheck, ChevronDown, Loader2, Save, TriangleAlert, Undo2, X } from "lucide-react"
+import { ChevronDown, Loader2, Save, TriangleAlert, Undo2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -167,17 +167,6 @@ export default function AccesosTab() {
     })
   }
 
-  /** Marca (o desmarca) todas las acciones del permiso que tú puedes dar. */
-  function todasLasAcciones(permiso: Permiso, marcar: boolean) {
-    editar((m) => {
-      const concedidas = m.get(permiso.idPermiso) ?? new Set<string>()
-      permiso.acciones
-        .filter((a) => tengoAccion(permiso.codigo, a))
-        .forEach((a) => (marcar ? concedidas.add(a) : concedidas.delete(a)))
-      m.set(permiso.idPermiso, concedidas)
-    })
-  }
-
   /** Da todo el módulo (permisos y acciones que tú tienes) o lo quita. */
   function todoElModulo(permisosModulo: Permiso[], marcar: boolean) {
     editar((m) => {
@@ -227,7 +216,12 @@ export default function AccesosTab() {
 
   return (
     <Card>
-      <CardContent className="flex flex-col gap-4 p-4">
+      <CardContent
+        className={cn(
+          "flex flex-col gap-4 p-4",
+          hayCambios && "pb-40 md:pb-28"
+        )}
+      >
         <div className="space-y-0.5">
           <h2 className="text-encabezado font-semibold tracking-tight">Accesos por rol</h2>
           <p className="text-pequeno leading-5 text-muted-foreground">
@@ -347,61 +341,64 @@ export default function AccesosTab() {
                 ).length
                 const modificados = permisosModulo.filter((p) => cambiados.has(p.idPermiso)).length
                 const propios = permisosModulo.filter((p) => tengoPermiso(p.codigo))
-                // El módulo está completo si tiene todo lo que tú podrías darle.
-                const completo = propios.every((p) => {
-                  const a = actual.get(p.idPermiso)
-                  return !!a && p.acciones.every((x) => !tengoAccion(p.codigo, x) || a.has(x))
-                })
+                const unidadesDisponibles = propios.flatMap(
+                  (p): { idPermiso: number; accion: string | null }[] => {
+                    const acciones = p.acciones.filter((a) => tengoAccion(p.codigo, a))
+                    return acciones.length > 0
+                      ? acciones.map((accion) => ({ idPermiso: p.idPermiso, accion }))
+                      : [{ idPermiso: p.idPermiso, accion: null }]
+                  }
+                )
+                const unidadesMarcadas = unidadesDisponibles.filter(
+                  ({ idPermiso, accion }) => {
+                    const concedidas = actual.get(idPermiso)
+                    if (!concedidas) return false
+                    return accion === null || concedidas.has(accion)
+                  }
+                ).length
+                const estadoModulo =
+                  unidadesMarcadas === 0
+                    ? "vacio"
+                    : unidadesMarcadas === unidadesDisponibles.length
+                      ? "completo"
+                      : "parcial"
                 return (
                   <AccordionItem
                     key={modulo.idModulo}
                     value={String(modulo.idModulo)}
-                    className="overflow-hidden rounded-3xl border bg-card"
+                    className="group/accordion-item overflow-hidden rounded-3xl border bg-card"
                   >
-                    <AccordionTrigger className="gap-2 rounded-none px-3 py-3 aria-expanded:bg-brand-subtle">
-                      <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-aria-expanded/accordion-trigger:rotate-180" />
-                      <Icono className="size-4 text-primary" />
-                      <span className="text-[16px] font-semibold">
-                        {modulo.modulo}
-                      </span>
-                      <span className="ml-auto flex items-center gap-1.5">
-                        {modificados > 0 && (
-                          <span className="hidden rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-800 sm:inline dark:bg-amber-900/40 dark:text-amber-200">
-                            {modificados} sin guardar
-                          </span>
-                        )}
-                        <Badge
-                          variant="rol"
-                          className="border border-[#F99119] text-[10px]"
-                        >
-                          {concedidos}/{permisosModulo.length} permitidos
-                        </Badge>
-                      </span>
-                    </AccordionTrigger>
+                    <div className="flex items-center gap-2 rounded-none px-3 py-3 transition-colors hover:brightness-[0.98] group-data-[panel-open]/accordion-item:bg-brand-subtle dark:hover:brightness-110">
+                      <Checkbox
+                        checked={estadoModulo === "completo"}
+                        indeterminate={estadoModulo === "parcial"}
+                        disabled={bloqueado || propios.length === 0}
+                        onCheckedChange={(valor) => todoElModulo(permisosModulo, valor)}
+                        aria-label={`Seleccionar todos los permisos de ${modulo.modulo}`}
+                      />
+                      <AccordionTrigger className="min-w-0 flex-1 gap-2 rounded-none p-0 hover:brightness-100 dark:hover:brightness-100 aria-expanded:bg-transparent">
+                        <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-aria-expanded/accordion-trigger:rotate-180" />
+                        <Icono className="size-4 text-primary" />
+                        <span className="text-[16px] font-semibold">
+                          {modulo.modulo}
+                        </span>
+                        <span className="ml-auto flex items-center gap-1.5">
+                          {modificados > 0 && (
+                            <span className="hidden rounded-full bg-brand-subtle px-2 py-0.5 text-[10px] font-medium text-brand-info sm:inline dark:text-foreground">
+                              {modificados} sin guardar
+                            </span>
+                          )}
+                          <Badge
+                            variant={concedidos > 0 ? "info" : "outline"}
+                            className={cn("text-[10px]", concedidos === 0 && "text-muted-foreground")}
+                          >
+                            {concedidos}/{permisosModulo.length} permitidos
+                          </Badge>
+                        </span>
+                      </AccordionTrigger>
+                    </div>
                     <AccordionPanel className="border-t px-3 pb-3">
                       <div className="animate-in fade-in slide-in-from-top-1 space-y-2 pt-3 duration-200">
-                        {!bloqueado && propios.length > 0 && (
-                          <div className="flex flex-wrap items-center justify-end gap-2">
-                            <Button
-                              variant="outline"
-                              size="xs"
-                              disabled={completo}
-                              onClick={() => todoElModulo(permisosModulo, true)}
-                            >
-                              <CheckCheck />
-                              Marcar todo el módulo
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="xs"
-                              disabled={concedidos === 0}
-                              onClick={() => todoElModulo(permisosModulo, false)}
-                            >
-                              <X />
-                              Quitar todo
-                            </Button>
-                          </div>
-                        )}
                         {permisosModulo.map((permiso) => {
                           const concedidas = actual.get(permiso.idPermiso)
                           const asignado = !!concedidas
@@ -409,14 +406,12 @@ export default function AccesosTab() {
                           const puedeMarcarPermiso = concedidas
                             ? puedeQuitar(permiso, concedidas)
                             : tengoPermiso(permiso.codigo)
-                          const mias = permiso.acciones.filter((a) => tengoAccion(permiso.codigo, a))
-                          const todasMarcadas = !!concedidas && mias.every((a) => concedidas.has(a))
                           return (
                             <div
                               key={permiso.idPermiso}
                               className={cn(
                                 "rounded-2xl border px-3 py-2 transition-colors",
-                                modificado && "border-amber-300 bg-amber-50/60 dark:border-amber-800 dark:bg-amber-900/15"
+                                modificado && "border-brand-info/40 bg-brand-subtle/60"
                               )}
                             >
                               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -431,27 +426,15 @@ export default function AccesosTab() {
                                   </span>
                                   {modificado && (
                                     <span
-                                      className="size-1.5 rounded-full bg-amber-500"
+                                      className="size-1.5 rounded-full bg-brand-info"
                                       aria-label="Cambio sin guardar"
                                     />
                                   )}
                                 </label>
                                 {asignado && permiso.acciones.length > 0 && (
-                                  <div className="flex items-center gap-2">
-                                    <span className="text-[11px] tabular-nums text-muted-foreground">
-                                      {concedidas.size}/{permiso.acciones.length} acciones
-                                    </span>
-                                    {!bloqueado && mias.length > 0 && (
-                                      <Button
-                                        variant="link"
-                                        size="xs"
-                                        className="h-auto px-0 text-[11px]"
-                                        onClick={() => todasLasAcciones(permiso, !todasMarcadas)}
-                                      >
-                                        {todasMarcadas ? "Quitar todas" : "Marcar todas"}
-                                      </Button>
-                                    )}
-                                  </div>
+                                  <span className="text-[11px] tabular-nums text-muted-foreground">
+                                    {concedidas.size}/{permiso.acciones.length} acciones
+                                  </span>
                                 )}
                               </div>
                               {asignado && permiso.acciones.length > 0 && (
@@ -497,18 +480,19 @@ export default function AccesosTab() {
           </Accordion>
         )}
 
-        {/* Barra flotante: aparece con cambios sin guardar y acompaña el scroll. En el
-            celular se eleva sobre la barra de navegación inferior. */}
+        {/* Barra flotante: aparece con cambios sin guardar y se mantiene fija al
+            borde inferior del área de contenido. En el celular se eleva sobre la
+            barra de navegación inferior. */}
         {hayCambios && (
-          <div className="sticky bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-20 md:bottom-4">
+          <div className="pointer-events-none fixed right-2 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] left-0 z-20 px-8 transition-[left] duration-200 ease-linear md:bottom-4 md:left-[var(--sidebar-width)] md:group-has-data-[state=collapsed]/sidebar-wrapper:left-[calc(var(--sidebar-width-icon)+(--spacing(4)))]">
             <div
               role="status"
-              className="animate-in fade-in slide-in-from-bottom-3 mx-auto flex max-w-2xl flex-col gap-3 rounded-2xl border border-primary/20 bg-background/95 px-4 py-3 shadow-lg ring-1 ring-black/5 backdrop-blur duration-300 sm:flex-row sm:items-center sm:justify-between"
+              className="pointer-events-auto animate-in fade-in slide-in-from-bottom-3 mx-auto flex max-w-2xl flex-col gap-3 rounded-2xl border border-primary/20 bg-background/95 px-4 py-3 shadow-lg ring-1 ring-black/5 backdrop-blur duration-300 sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="flex items-center gap-3">
                 <span className="relative flex size-2.5 shrink-0">
-                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-amber-400 opacity-60" />
-                  <span className="relative inline-flex size-2.5 rounded-full bg-amber-500" />
+                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-brand-info/60" />
+                  <span className="relative inline-flex size-2.5 rounded-full bg-brand-info" />
                 </span>
                 <div className="leading-tight">
                   <p className="text-sm font-semibold">
